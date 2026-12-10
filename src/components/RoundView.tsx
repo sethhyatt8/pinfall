@@ -11,9 +11,8 @@ import { mediaErrorText, saveMedia } from '../lib/media.ts'
 import { usablePinAccuracy } from '../lib/pin.ts'
 import { createId } from '../lib/persist.ts'
 import { ageLabel, driveFeet, liveFeet, playPin } from '../lib/play.ts'
-import { buildRoundFile } from '../lib/round-file.ts'
+import { uploadFinishedRound } from '../lib/outbox.ts'
 import { activeRound } from '../lib/scoring.ts'
-import { shareRoundFile, type RoundShareResult } from '../lib/share-file.ts'
 
 export function RoundView() {
   const { courseId = '', hole: holeParam = '' } = useParams()
@@ -183,30 +182,16 @@ export function RoundView() {
 
   async function closeAndSend(current: NonNullable<typeof round>) {
     if (!course || !tee) return
-    const finished = { ...current, finishedAt: Date.now(), pinReadings: current.pinReadings ?? [] }
-    finishRound(course.id)
-    let sendResult: RoundShareResult | null = null
-    let missingPhotos = 0
+    const finishedAt = Date.now()
+    const finished = { ...current, finishedAt, pinReadings: current.pinReadings ?? [] }
+    finishRound(course.id, finishedAt)
+    let uploadStatus: 'uploaded' | 'waiting' = 'waiting'
     try {
-      const built = await buildRoundFile(
-        course,
-        finished,
-        mergedPoints,
-        (holeNumber) => {
-          const item = getHole(course, holeNumber)
-          return item ? resolveTee(item, data.settings.lastTee[selectionKey(course.id, holeNumber)]).id : tee.id
-        },
-        (holeNumber) => {
-          const item = getHole(course, holeNumber)
-          return item ? resolveBasket(item, data.settings.lastBasket[selectionKey(course.id, holeNumber)]) : basketId
-        },
-      )
-      missingPhotos = built.missingPhotos
-      sendResult = await shareRoundFile(built.file)
+      uploadStatus = await uploadFinishedRound(finished, data)
     } catch {
-      sendResult = 'failed'
+      uploadStatus = 'waiting'
     }
-    navigate(`/c/${course.id}/rounds/${current.id}`, { state: { sendResult, missingPhotos } })
+    navigate(`/c/${course.id}/rounds/${current.id}`, { state: { uploadStatus } })
   }
 
   return (
@@ -319,7 +304,7 @@ export function RoundView() {
         <div className="play-confirm">
           <p>End this round? The holes you played are saved.</p>
           <button type="button" className="play-secondary" data-testid="confirm-end-round" disabled={ending} onClick={() => void endRound()}>
-            {ending ? 'Sending…' : 'End and send'}
+            {ending ? 'Saving…' : 'End round'}
           </button>
           <button type="button" className="play-secondary" data-testid="keep-playing" disabled={ending} onClick={() => setConfirmEnd(null)}>
             Keep playing

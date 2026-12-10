@@ -46,7 +46,7 @@ export interface StoreApi {
   setDrive: (courseId: string, hole: number, drive: DriveMark | null) => void
   addAttachment: (courseId: string, attachment: AttachmentMeta) => void
   removeAttachment: (courseId: string, attachmentId: string) => void
-  finishRound: (courseId: string) => void
+  finishRound: (courseId: string, finishedAt?: number) => void
   discardActiveRound: (courseId: string) => void
   replaceAll: (data: Persisted) => void
   eraseAll: () => void

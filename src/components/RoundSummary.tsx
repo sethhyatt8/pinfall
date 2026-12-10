@@ -1,21 +1,44 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Missing } from './Chrome.tsx'
 import { useStore } from '../context/store-context.ts'
 import { getCourse, getHole } from '../data/courses.ts'
 import { resolveBasket, resolveTee, selectionKey } from '../lib/holes.ts'
+import { roundIsUploaded, subscribeUpload } from '../lib/outbox.ts'
 import { buildRoundFile } from '../lib/round-file.ts'
-import { ROUND_SHARE_LINE, roundShareNote, shareRoundFile, type RoundShareResult } from '../lib/share-file.ts'
+import { roundShareNote, shareRoundFile, type RoundShareResult } from '../lib/share-file.ts'
 
 export function RoundSummary() {
   const { courseId = '', roundId = '' } = useParams()
   const course = getCourse(courseId)
   const { data, mergedPoints } = useStore()
   const location = useLocation()
-  const arrived = location.state as { sendResult?: RoundShareResult; missingPhotos?: number } | null
-  const [note, setNote] = useState<string | null>(() => shareNote(arrived?.sendResult ?? null, arrived?.missingPhotos ?? 0))
+  const arrived = location.state as { uploadStatus?: 'uploaded' | 'waiting' } | null
+  const [status, setStatus] = useState<'uploaded' | 'waiting' | null>(arrived?.uploadStatus ?? null)
+  const [note, setNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const round = course ? data.rounds.find((item) => item.id === roundId && item.courseId === course.id) : undefined
+
+  useEffect(() => {
+    if (!roundId) return
+    let cancel = false
+    const pull = () => {
+      void roundIsUploaded(roundId)
+        .then((uploaded) => {
+          if (cancel) return
+          setStatus((current) => (uploaded || current === 'uploaded' ? 'uploaded' : 'waiting'))
+        })
+        .catch(() => {
+          if (!cancel) setStatus((current) => current ?? 'waiting')
+        })
+    }
+    pull()
+    const stop = subscribeUpload(pull)
+    return () => {
+      cancel = true
+      stop()
+    }
+  }, [roundId])
 
   if (!course || !round) return <Missing message="That round isn’t on this phone." />
 
@@ -53,6 +76,11 @@ export function RoundSummary() {
         Course
       </Link>
       <h1 className="play-hole">Round done</h1>
+      {status ? (
+        <p className="upload-status" data-testid="upload-status">
+          {status === 'uploaded' ? '✓ Uploaded' : 'Saved on phone, will upload when online'}
+        </p>
+      ) : null}
       <p className="play-distance" data-testid="round-total">
         {total}
       </p>
@@ -68,10 +96,9 @@ export function RoundSummary() {
       <Link className="play-choice" data-testid="round-map" to={`/c/${course.id}/map/${round.id}`}>
         Map
       </Link>
-      <button type="button" className="play-finish" data-testid="send-round" disabled={saving} onClick={() => void sendRound()}>
+      <button type="button" className="play-end" data-testid="send-round" disabled={saving} onClick={() => void sendRound()}>
         {saving ? 'Sending…' : 'Send round'}
       </button>
-      <p className="play-help">{ROUND_SHARE_LINE}</p>
       {note ? <p className="play-note">{note}</p> : null}
     </main>
   )

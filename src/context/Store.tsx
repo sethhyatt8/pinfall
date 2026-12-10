@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { COURSES } from '../data/courses.ts'
-import { loadBundledPoints, mergePinPoints } from '../lib/bundle.ts'
+import { loadBundledPoints, mergeReadings } from '../lib/bundle.ts'
+import { cachedCommunity, enqueuePersisted, flushOutbox, refreshCommunity } from '../lib/outbox.ts'
 import { deleteMedia } from '../lib/media.ts'
 import { ROUGH_GUESS_ACCURACY_M } from '../lib/sample.ts'
 import { selectionKey, statKey } from '../lib/holes.ts'
@@ -15,8 +16,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Persisted>(() => peekState())
   const [hydrated, setHydrated] = useState(false)
   const [bundled, setBundled] = useState<PositionPoint[]>([])
+  const [community, setCommunity] = useState<PositionPoint[]>([])
   const [pinsReady, setPinsReady] = useState(false)
   const edited = useRef(false)
+  const dataRef = useRef(data)
+
+  useEffect(() => {
+    dataRef.current = data
+  })
 
   useEffect(() => {
     let cancel = false
@@ -52,7 +59,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const mergedPoints = useMemo(() => mergePinPoints(bundled, data.points), [bundled, data.points])
+  const mergedPoints = useMemo(
+    () => mergeReadings(bundled, community, data.points),
+    [bundled, community, data.points],
+  )
+
+  useEffect(() => {
+    if (!hydrated) return
+    let cancel = false
+    const sync = () => {
+      void enqueuePersisted(dataRef.current)
+        .then(() => flushOutbox())
+        .catch(() => undefined)
+    }
+    const pull = () => {
+      void refreshCommunity(COURSES.map((course) => course.id)).then((points) => {
+        if (!cancel) setCommunity(points)
+      })
+    }
+    void cachedCommunity().then((points) => {
+      if (!cancel && points.length > 0) setCommunity(points)
+    })
+    sync()
+    pull()
+    window.addEventListener('online', sync)
+    window.addEventListener('online', pull)
+    const timer = window.setInterval(sync, 30_000)
+    return () => {
+      cancel = true
+      window.removeEventListener('online', sync)
+      window.removeEventListener('online', pull)
+      window.clearInterval(timer)
+    }
+  }, [hydrated])
 
   const update = useCallback((recipe: (prev: Persisted) => Persisted) => {
     edited.current = true
@@ -389,12 +428,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const finishRound = useCallback(
-    (courseId: string) => {
+    (courseId: string, finishedAt = Date.now()) => {
       update((prev) => {
         const index = prev.rounds.findIndex((round) => round.courseId === courseId && round.finishedAt == null)
         if (index < 0) return prev
         const rounds = prev.rounds.slice()
-        rounds[index] = { ...rounds[index], finishedAt: Date.now() }
+        rounds[index] = { ...rounds[index], finishedAt }
         return { ...prev, rounds }
       })
     },

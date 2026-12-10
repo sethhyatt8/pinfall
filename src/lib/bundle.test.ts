@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import brandywineRaw from '../../public/data/brandywine-pins.json?raw'
 import tamanendRaw from '../../public/data/tamanend-pins.json?raw'
 import tylerRaw from '../../public/data/tyler-pins.json?raw'
-import { mergePinPoints, pointsFromBundle } from './bundle.ts'
+import { mergePinPoints, mergeReadings, pointsFromBundle } from './bundle.ts'
 import { haversineMeters } from './geo.ts'
 import { playPin, wholeFeet } from './play.ts'
 import type { PositionPoint } from '../types.ts'
@@ -57,5 +57,31 @@ describe('published pins', () => {
     expect(basket?.count).toBe(2)
     expect(tee && basket ? wholeFeet(haversineMeters(tee, basket)) : 0).toBe(314)
     expect(playPin([...published, ...local], 'tamanend', 1, 'tee', 'main')?.count).toBe(3)
+  })
+
+  it('counts a community copy of the shipped readings once and ignores a wide fix', () => {
+    const published = pointsFromBundle(JSON.parse(tamanendRaw))
+    const community = published.map((point) => ({ ...point }))
+    const wide: PositionPoint = {
+      ...published[0],
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      accuracyM: 15.01,
+      lat: published[0].lat + 0.01,
+    }
+    const once = mergeReadings(published, community, [])
+    expect(once).toHaveLength(published.length)
+    const tee = playPin(once, 'tamanend', 1, 'tee', 'main')
+    const basket = playPin(once, 'tamanend', 1, 'basket', 'A')
+    expect(tee?.count).toBe(2)
+    expect(basket?.count).toBe(2)
+    expect(tee && basket ? wholeFeet(haversineMeters(tee, basket)) : 0).toBe(314)
+    const withWide = mergeReadings(published, [...community, wide], [])
+    expect(playPin(withWide, 'tamanend', 1, 'tee', 'main')?.count).toBe(2)
+    const fresh: PositionPoint = { ...wide, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', accuracyM: 4 }
+    expect(playPin(mergeReadings(published, [fresh], []), 'tamanend', 1, 'tee', 'main')?.count).toBe(3)
+    const local = published.filter((point) => point.id === 'aa930f96-f4cc-40c7-920a-a7372ac9ee50')
+    const merged = mergeReadings(published, community, local)
+    expect(merged.filter((point) => point.id === local[0]?.id)).toHaveLength(1)
+    expect(merged.find((point) => point.id === local[0]?.id)).toBe(local[0])
   })
 })

@@ -26,9 +26,28 @@ export function pointsFromBundle(raw: unknown): PositionPoint[] {
 
 /** Local readings win when the id is already on the phone. New local visits stay. */
 export function mergePinPoints(published: readonly PositionPoint[], local: readonly PositionPoint[]): PositionPoint[] {
+  return mergeReadings(published, [], local)
+}
+
+/**
+ * One copy of each reading. A phone copy wins, then a community copy, then the bundled file.
+ * The same id from the server and the shipped file is counted once.
+ */
+export function mergeReadings(
+  published: readonly PositionPoint[],
+  community: readonly PositionPoint[],
+  local: readonly PositionPoint[],
+): PositionPoint[] {
   const localIds = new Set(local.map((point) => point.id))
-  const kept = published.filter((point) => !localIds.has(point.id))
-  return [...kept, ...local]
+  const seenCommunity = new Set<string>()
+  const communityOnly: PositionPoint[] = []
+  for (const point of community) {
+    if (localIds.has(point.id) || seenCommunity.has(point.id)) continue
+    seenCommunity.add(point.id)
+    communityOnly.push(point)
+  }
+  const kept = published.filter((point) => !localIds.has(point.id) && !seenCommunity.has(point.id))
+  return [...kept, ...communityOnly, ...local]
 }
 
 export async function loadBundledPoints(courseIds: readonly string[]): Promise<PositionPoint[]> {
