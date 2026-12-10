@@ -1,0 +1,127 @@
+{
+  "app": "pinfall",
+  "kind": "round",
+  "version": 1,
+  "courseId": "tamanend",
+  "startedAt": 1796926421806,
+  "finishedAt": 1796927700755,
+  "holes": [
+    {
+      "hole": 1,
+      "strokes": 3,
+      "drive": {
+        "lat": 40.1797751891544,
+        "lng": -75.03580518801462,
+        "accuracyM": 4.090571178290251,
+        "timestamp": 1796926576999,
+        "driveFt": 249,
+        "remainingFt": 49
+      }
+    },
+    {
+      "hole": 2,
+      "strokes": 3,
+      "drive": {
+        "lat": 40.1795172990755,
+        "lng": -75.03542476444498,
+        "accuracyM": 3.1235252786658934,
+        "timestamp": 1796926786999,
+        "driveFt": 232,
+        "remainingFt": 55
+      }
+    },
+    {
+      "hole": 3,
+      "strokes": 2,
+      "drive": {
+        "lat": 40.17916996444817,
+        "lng": -75.03502514526062,
+        "accuracyM": 3.870746188901453,
+        "timestamp": 1796926897999,
+        "driveFt": 124,
+        "remainingFt": 11
+      }
+    },
+    {
+      "hole": 4,
+      "strokes": 2,
+      "drive": {
+        "lat": 40.17885404700836,
+        "lng": -75.03443196449098,
+        "accuracyM": 4.297703230310449,
+        "timestamp": 1796927003000,
+        "driveFt": 142,
+        "remainingFt": 17
+      }
+    },
+    {
+      "hole": 5,
+      "strokes": 2,
+      "drive": {
+        "lat": 40.17805825960341,
+        "lng": -75.0340867782552,
+        "accuracyM": 4.992876940804666,
+        "timestamp": 1796927149999,
+        "driveFt": 179,
+        "remainingFt": 32
+      }
+    },
+    {
+      "hole": 6,
+      "strokes": 2,
+      "drive": {
+        "lat": 40.17775769445387,
+        "lng": -75.03318425323016,
+        "accuracyM": 4.440694188828064,
+        "timestamp": 1796927276999,
+        "driveFt": 140,
+        "remainingFt": 57
+      }
+    },
+    {
+      "hole": 7,
+      "strokes": 3,
+      "drive": {
+        "lat": 40.17818450933346,
+        "lng": -75.03287982335571,
+        "accuracyM": 3.9750453068532705,
+        "timestamp": 1796927379999,
+        "driveFt": 169,
+        "remainingFt": 17
+      }
+    },
+    {
+      "hole": 8,
+      "strokes": 3,
+      "drive": {
+        "lat": 40.178393151681,
+        "lng": -75.03378076368828,
+        "accuracyM": 5.3849748485320585,
+        "timestamp": 1796927574999,
+        "driveFt": 156,
+        "remainingFt": 62
+      }
+    },
+    {
+      "hole": 9,
+      "strokes": 2,
+      "drive": {
+        "lat": 40.17922908345713,
+        "lng": -75.0341098903677,
+        "accuracyM": 4.754612682628818,
+        "timestamp": 1796927697999,
+        "driveFt": 210,
+        "remainingFt": 34
+      }
+    }
+  ],
+  "attachments": [
+    {
+      "file": "files/hole-1-image.jpg",
+      "hole": 1,
+      "name": "image.jpg",
+      "mime": "image/jpeg",
+      "size": 6834096
+    }
+  ]
+}

@@ -13,6 +13,12 @@ export default defineConfig({
   build: {
     // iPhone Chrome is WebKit. Keep the bundle inside what iOS 15.6 can parse.
     target: ['es2022', 'safari15.6', 'ios15.6'],
+    rollupOptions: {
+      input: {
+        main: './index.html',
+        results: './results/index.html',
+      },
+    },
   },
   plugins: [
     react(),
