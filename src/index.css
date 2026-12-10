@@ -1286,9 +1286,25 @@ dialog.sheet {
   color: #17200a;
 }
 
+.play-go.basket {
+  background: #ff6b3d;
+  color: #2a0d06;
+}
+
 .play-go:disabled,
 .play-finish:disabled {
   opacity: 0.45;
+}
+
+.play-pin-count {
+  margin: 0;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.play-pin-count.saved {
+  color: #5dffa8;
 }
 
 .play-score {

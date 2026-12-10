@@ -5,18 +5,21 @@ import { useStore } from '../context/store-context.ts'
 import { getCourse, getHole } from '../data/courses.ts'
 import { useGeolocation } from '../hooks/useGeolocation.ts'
 import { formatAccuracy } from '../lib/geo.ts'
-import { defaultTee, estimateTarget, resolveBasket, resolveTee, selectionKey } from '../lib/holes.ts'
+import { defaultTee, resolveBasket, resolveTee, selectionKey } from '../lib/holes.ts'
 import { locationHelpText } from '../lib/location.ts'
 import { mediaErrorText, saveMedia } from '../lib/media.ts'
+import { usablePinAccuracy } from '../lib/pin.ts'
 import { createId } from '../lib/persist.ts'
-import { ageLabel, driveFeet, liveFeet } from '../lib/play.ts'
+import { ageLabel, driveFeet, liveFeet, playPin } from '../lib/play.ts'
+import { buildRoundFile } from '../lib/round-file.ts'
 import { activeRound } from '../lib/scoring.ts'
+import { shareRoundFile, type RoundShareResult } from '../lib/share-file.ts'
 
 export function RoundView() {
   const { courseId = '', hole: holeParam = '' } = useParams()
   const course = getCourse(courseId)
   const hole = course ? getHole(course, Number(holeParam)) : undefined
-  const { data, mergedPoints, pinsReady, rememberHole, setStrokes, setRoundHole, setDrive, addAttachment, removeAttachment, finishRound } =
+  const { data, mergedPoints, pinsReady, rememberHole, setStrokes, setRoundHole, setDrive, addAttachment, removeAttachment, addPinReading, finishRound } =
     useStore()
   const geo = useGeolocation(true)
   const navigate = useNavigate()
@@ -24,6 +27,8 @@ export function RoundView() {
   const [marking, setMarking] = useState(false)
   const [markError, setMarkError] = useState<string | null>(null)
   const [mediaError, setMediaError] = useState<string | null>(null)
+  const [spotNote, setSpotNote] = useState<{ hole: number; target: 'tee' | 'basket'; text: string } | null>(null)
+  const [savingSpot, setSavingSpot] = useState<'tee' | 'basket' | null>(null)
 
   const tee = hole ? resolveTee(hole, data.settings.lastTee[selectionKey(course?.id ?? '', hole.number)]) : undefined
   const basketId = hole ? resolveBasket(hole, data.settings.lastBasket[selectionKey(course?.id ?? '', hole.number)]) : 'A'
@@ -51,9 +56,8 @@ export function RoundView() {
   const strokes = round?.strokes[String(hole.number)]
   const drive = round?.drives?.[String(hole.number)]
   const photos = (round?.attachments ?? []).filter((item) => item.hole === hole.number)
-  const basket = pinsReady
-    ? estimateTarget(mergedPoints, { courseId: course.id, hole: hole.number, target: 'basket', variant: basketId })
-    : null
+  const basket = pinsReady ? playPin(mergedPoints, course.id, hole.number, 'basket', basketId) : null
+  const teePin = pinsReady ? playPin(mergedPoints, course.id, hole.number, 'tee', tee.id) : null
   const feet = pinsReady && geo.fix && basket ? liveFeet(geo.fix, basket) : null
   const driveResult = driveFeet(mergedPoints, course.id, hole.number, tee.id, basketId, drive)
   const holeIndex = course.holes.findIndex((item) => item.number === hole.number)
@@ -71,6 +75,49 @@ export function RoundView() {
   else if (feet != null) {
     const accuracy = geo.fix.accuracyM > 0 ? `${formatAccuracy(geo.fix.accuracyM, 'ft')} · ` : ''
     status.push(`${accuracy}${ageLabel(geo.fix.timestamp ?? now, now)}`)
+  }
+
+  async function saveSpot(target: 'tee' | 'basket') {
+    if (!course || !hole || !tee) return
+    setSavingSpot(target)
+    setSpotNote(null)
+    try {
+      const reading = geo.fix ?? (await readOnce())
+      const accuracy = Number.isFinite(reading.accuracyM) && reading.accuracyM >= 0 ? reading.accuracyM : 0
+      addPinReading({
+        courseId: course.id,
+        hole: hole.number,
+        target,
+        variant: target === 'tee' ? tee.id : basketId,
+        lat: reading.lat,
+        lng: reading.lng,
+        accuracyM: accuracy,
+        timestamp: reading.timestamp || Date.now(),
+      })
+      if (!usablePinAccuracy(accuracy)) {
+        setSpotNote({ hole: hole.number, target, text: 'Accuracy over 15 m. Not used.' })
+        return
+      }
+      const count = (target === 'tee' ? (teePin?.count ?? 0) : (basket?.count ?? 0)) + 1
+      setSpotNote({ hole: hole.number, target, text: `✓ Saved · ${count === 1 ? '1 reading' : `${count} readings`}` })
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? Number(error.code) : 0
+      setSpotNote({
+        hole: hole.number,
+        target,
+        text: code === 1 ? locationHelpText('denied') : 'No location. Stand in the open and tap again.',
+      })
+    } finally {
+      setSavingSpot(null)
+    }
+  }
+
+  const spotForHole = spotNote && hole && spotNote.hole === hole.number ? spotNote : null
+
+  function spotLine(target: 'tee' | 'basket', count: number): string {
+    if (spotForHole?.target === target) return spotForHole.text
+    if (count === 0) return 'No readings'
+    return count === 1 ? '1 reading' : `${count} readings`
   }
 
   async function markDrive() {
@@ -116,15 +163,37 @@ export function RoundView() {
     })
   }
 
-  function finishHole() {
-    if (!strokes || !round) return
+  async function finishHole() {
+    if (!strokes || !round || !course || !tee) return
     if (next) {
-      setRoundHole(course!.id, next.number)
-      navigate(`/c/${course!.id}/round/${next.number}`)
+      setRoundHole(course.id, next.number)
+      navigate(`/c/${course.id}/round/${next.number}`)
       return
     }
-    finishRound(course!.id)
-    navigate(`/c/${course!.id}/rounds/${round.id}`)
+    const finished = { ...round, finishedAt: Date.now() }
+    finishRound(course.id)
+    let sendResult: RoundShareResult | null = null
+    let missingPhotos = 0
+    try {
+      const built = await buildRoundFile(
+        course,
+        finished,
+        mergedPoints,
+        (holeNumber) => {
+          const item = getHole(course, holeNumber)
+          return item ? resolveTee(item, data.settings.lastTee[selectionKey(course.id, holeNumber)]).id : tee.id
+        },
+        (holeNumber) => {
+          const item = getHole(course, holeNumber)
+          return item ? resolveBasket(item, data.settings.lastBasket[selectionKey(course.id, holeNumber)]) : basketId
+        },
+      )
+      missingPhotos = built.missingPhotos
+      sendResult = await shareRoundFile(built.file)
+    } catch {
+      sendResult = 'failed'
+    }
+    navigate(`/c/${course.id}/rounds/${round.id}`, { state: { sendResult, missingPhotos } })
   }
 
   return (
@@ -172,6 +241,18 @@ export function RoundView() {
       {geo.issue === 'denied' || geo.issue === 'unavailable' ? (
         <p className="play-help">{locationHelpText(geo.issue)}</p>
       ) : null}
+      <button type="button" className="play-go" data-testid="at-tee" disabled={savingSpot !== null} onClick={() => void saveSpot('tee')}>
+        {savingSpot === 'tee' ? 'Reading GPS…' : "I'm at the tee"}
+      </button>
+      <p className={`play-pin-count${spotForHole?.target === 'tee' && spotForHole.text.startsWith('✓') ? ' saved' : ''}`} data-testid="tee-readings">
+        {spotLine('tee', teePin?.count ?? 0)}
+      </p>
+      <button type="button" className="play-go basket" data-testid="at-basket" disabled={savingSpot !== null} onClick={() => void saveSpot('basket')}>
+        {savingSpot === 'basket' ? 'Reading GPS…' : "I'm at the basket"}
+      </button>
+      <p className={`play-pin-count${spotForHole?.target === 'basket' && spotForHole.text.startsWith('✓') ? ' saved' : ''}`} data-testid="basket-readings">
+        {spotLine('basket', basket?.count ?? 0)}
+      </p>
       <button type="button" className="play-go" data-testid="mark-drive" disabled={marking} onClick={() => void markDrive()}>
         {marking ? 'Reading GPS…' : drive ? 'Mark again' : 'Mark drive landing'}
       </button>

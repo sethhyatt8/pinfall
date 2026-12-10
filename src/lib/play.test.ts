@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { driveFeet, liveFeet } from './play.ts'
+import { driveFeet, liveFeet, playPin } from './play.ts'
 import type { PositionPoint } from '../types.ts'
 
 describe('play distances', () => {
@@ -32,5 +32,25 @@ describe('play distances', () => {
     const result = driveFeet([tee, pin], 'tamanend', 1, 'main', 'A', drive)
     expect(result.driveFt).toBeGreaterThan(100)
     expect(result.remainingFt).toBeGreaterThan(100)
+  })
+
+  it('moves the basket toward a new reading and ignores a 20 m fix', () => {
+    const published: PositionPoint = {
+      id: 'published',
+      courseId: 'tamanend',
+      hole: 6,
+      target: 'basket',
+      variant: 'A',
+      lat: 40.1776,
+      lng: -75.03317,
+      accuracyM: 1.3,
+      source: 'gps',
+      createdAt: 1,
+    }
+    const correcting: PositionPoint = { ...published, id: 'tap', lat: 40.17775, accuracyM: 5, createdAt: 2 }
+    const loose: PositionPoint = { ...published, id: 'bad', lat: 40.179, accuracyM: 20, createdAt: 3 }
+    const moved = playPin([published, correcting, loose], 'tamanend', 6, 'basket', 'A')
+    expect(moved?.count).toBe(2)
+    expect(moved?.lat).toBeCloseTo((published.lat + correcting.lat) / 2, 8)
   })
 })

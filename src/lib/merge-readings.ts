@@ -1,4 +1,4 @@
-import { estimatePosition } from './average.ts'
+import { plainPinAverage, usablePinAccuracy } from './pin.ts'
 import type { ReadingRecord } from './readings.ts'
 import type { TargetKind } from '../types.ts'
 
@@ -52,18 +52,19 @@ export function pinsFromReadings(readings: readonly ReadingRecord[]): BundledPin
     const visitIdsWithFixes = new Set(fixes.map((fix) => fix.visitId).filter((id): id is string => !!id))
     const legacyVisits = visits.filter((visit) => !visitIdsWithFixes.has(visit.id))
     const samples = fixes.length > 0 ? [...fixes, ...legacyVisits] : visits
-    const estimate = estimatePosition(
-      samples.map((reading) => ({ lat: reading.lat, lng: reading.lng, accuracyM: reading.accuracyM })),
-    )
+    const estimate = plainPinAverage(samples)
     if (!estimate) continue
     const sample = group[0]
+    const usedAccuracy = samples.filter((reading) => usablePinAccuracy(reading.accuracyM))
+    const accuracyM =
+      usedAccuracy.reduce((sum, reading) => sum + reading.accuracyM, 0) / Math.max(1, usedAccuracy.length)
     pins.push({
       hole: sample.hole,
       target: sample.target,
       variant: sample.variant,
       lat: estimate.lat,
       lng: estimate.lng,
-      accuracyM: estimate.errorRadiusM,
+      accuracyM,
       usedCount: estimate.usedCount,
       rejectedCount: estimate.rejectedCount,
     })

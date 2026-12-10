@@ -7,7 +7,7 @@ import { ROUGH_GUESS_ACCURACY_M } from '../lib/sample.ts'
 import { selectionKey, statKey } from '../lib/holes.ts'
 import { createId, emptyPersisted } from '../lib/persist.ts'
 import { loadState, peekState, saveState } from '../lib/storage.ts'
-import type { AttachmentMeta, BasketId, DriveMark, GpsFix, Persisted, PositionPoint, StatOverride, TargetKind, TeeId, UnitSystem } from '../types.ts'
+import type { AttachmentMeta, BasketId, DriveMark, GpsFix, Persisted, PinReading, PositionPoint, StatOverride, TargetKind, TeeId, UnitSystem } from '../types.ts'
 import { StoreContext, type StoreApi } from './store-context.ts'
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -127,6 +127,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             })),
           ],
         }
+      })
+    },
+    [update],
+  )
+
+  const addPinReading = useCallback(
+    (reading: Omit<PinReading, 'id'>) => {
+      update((prev) => {
+        const id = createId()
+        const point: PositionPoint = {
+          id,
+          courseId: reading.courseId,
+          hole: reading.hole,
+          target: reading.target,
+          variant: reading.variant,
+          lat: reading.lat,
+          lng: reading.lng,
+          accuracyM: reading.accuracyM,
+          source: 'gps',
+          createdAt: reading.timestamp,
+        }
+        const saved: PinReading = { ...reading, id }
+        const rounds = prev.rounds.slice()
+        const index = rounds.findIndex((round) => round.courseId === reading.courseId && round.finishedAt == null)
+        if (index < 0) {
+          rounds.unshift({
+            id: createId(),
+            courseId: reading.courseId,
+            startedAt: Date.now(),
+            strokes: {},
+            hole: reading.hole,
+            drives: {},
+            attachments: [],
+            pinReadings: [saved],
+          })
+        } else {
+          const round = rounds[index]
+          rounds[index] = { ...round, pinReadings: [...(round.pinReadings ?? []), saved] }
+        }
+        return { ...prev, points: [...prev.points, point], rounds }
       })
     },
     [update],
@@ -393,6 +433,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dismissInstallHint,
     rememberHole,
     addGpsPoint,
+    addPinReading,
     deletePoint,
     clearTarget,
     upsertGuess,

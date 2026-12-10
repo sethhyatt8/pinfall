@@ -4,6 +4,7 @@ import type {
   DriveMark,
   OverrideMap,
   Persisted,
+  PinReading,
   PositionPoint,
   RawFix,
   Round,
@@ -198,6 +199,8 @@ function sanitizeRounds(raw: unknown): Round[] | null {
     if (drives && Object.keys(drives).length > 0) round.drives = drives
     const attachments = sanitizeAttachments(item.attachments)
     if (attachments && attachments.length > 0) round.attachments = attachments
+    const pinReadings = sanitizePinReadings(item.pinReadings)
+    if (pinReadings && pinReadings.length > 0) round.pinReadings = pinReadings
     rounds.push(round)
   }
   return rounds
@@ -239,6 +242,35 @@ function sanitizeAttachments(raw: unknown): AttachmentMeta[] | null {
     })
   }
   return attachments
+}
+
+function sanitizePinReadings(raw: unknown): PinReading[] | null {
+  if (raw == null) return []
+  if (!Array.isArray(raw) || raw.length > 2000) return null
+  const readings: PinReading[] = []
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    if (typeof item.id !== 'string' || typeof item.courseId !== 'string') continue
+    if (item.target !== 'tee' && item.target !== 'basket') continue
+    if (typeof item.variant !== 'string' || item.variant.length === 0 || item.variant.length > 20) continue
+    if (typeof item.hole !== 'number' || !Number.isInteger(item.hole) || item.hole < 1 || item.hole > 99) continue
+    if (typeof item.lat !== 'number' || item.lat < -90 || item.lat > 90) continue
+    if (typeof item.lng !== 'number' || item.lng < -180 || item.lng > 180) continue
+    if (typeof item.accuracyM !== 'number' || !Number.isFinite(item.accuracyM) || item.accuracyM < 0) continue
+    if (typeof item.timestamp !== 'number' || !Number.isFinite(item.timestamp)) continue
+    readings.push({
+      id: item.id,
+      courseId: item.courseId,
+      hole: item.hole,
+      target: item.target,
+      variant: item.variant,
+      lat: item.lat,
+      lng: item.lng,
+      accuracyM: item.accuracyM,
+      timestamp: item.timestamp,
+    })
+  }
+  return readings
 }
 
 function sanitizeOverrides(raw: unknown): OverrideMap | null {

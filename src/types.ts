@@ -106,6 +106,20 @@ export interface Round {
   /** Hole number string -> where the drive landed. */
   drives?: Record<string, DriveMark>
   attachments?: AttachmentMeta[]
+  /** Tee and basket taps taken during this round. One visit each. */
+  pinReadings?: PinReading[]
+}
+
+export interface PinReading {
+  id: string
+  courseId: string
+  hole: number
+  target: TargetKind
+  variant: string
+  lat: number
+  lng: number
+  accuracyM: number
+  timestamp: number
 }
 
 export interface Settings {

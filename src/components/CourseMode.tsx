@@ -77,6 +77,7 @@ export function CourseMode() {
       {finished.length > 0 ? (
         <section className="play-history">
           <h2>Rounds</h2>
+          <p className="play-help">Tap a round to send it again.</p>
           {finished.map((item) => {
             const strokes = Object.values(item.strokes).reduce((sum, value) => sum + value, 0)
             const when = new Date(item.finishedAt ?? item.startedAt).toLocaleDateString()

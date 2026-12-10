@@ -54,7 +54,7 @@ describe('readings export', () => {
 })
 
 describe('merge readings', () => {
-  it('dedupes by id and rejects a distant outlier', () => {
+  it('keeps one copy of an id and leaves out accuracy worse than 15 m', () => {
     const keep = {
       id: 'fix-a',
       role: 'fix' as const,
@@ -70,13 +70,14 @@ describe('merge readings', () => {
     }
     const duplicate = { ...keep, lat: 0 }
     const near = { ...keep, id: 'fix-b', lat: 39.80002, timestamp: 2 }
-    const far = { ...keep, id: 'fix-c', lat: 39.81, accuracyM: 3, timestamp: 3 }
-    const merged = mergeCourseReadings([keep], [duplicate, near, far])
+    const loose = { ...keep, id: 'fix-c', lat: 39.81, accuracyM: 20, timestamp: 3 }
+    const merged = mergeCourseReadings([keep], [duplicate, near, loose])
     expect(merged?.readings.map((reading) => reading.id).sort()).toEqual(['fix-a', 'fix-b', 'fix-c'])
     expect(merged?.readings.find((reading) => reading.id === 'fix-a')?.lat).toBe(39.8)
     const pin = merged?.pins[0]
-    expect(pin?.rejectedCount).toBeGreaterThan(0)
-    expect(pin?.lat).toBeCloseTo(39.8, 3)
+    expect(pin?.usedCount).toBe(2)
+    expect(pin?.rejectedCount).toBe(1)
+    expect(pin?.lat).toBeCloseTo((39.8 + 39.80002) / 2, 6)
   })
 })
 

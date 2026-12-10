@@ -1,6 +1,6 @@
 import { haversineMeters } from './geo.ts'
-import { estimateTarget } from './holes.ts'
-import type { DriveMark, PositionPoint } from '../types.ts'
+import { plainPinAverage } from './pin.ts'
+import type { DriveMark, PositionPoint, TargetKind } from '../types.ts'
 
 export function wholeFeet(meters: number): number {
   return Math.round(meters / 0.3048)
@@ -16,6 +16,26 @@ export function liveFeet(
   return wholeFeet(meters)
 }
 
+export function playPin(
+  points: readonly PositionPoint[],
+  courseId: string,
+  hole: number,
+  target: TargetKind,
+  variant: string,
+): { lat: number; lng: number; count: number } | null {
+  const samples = points.filter(
+    (point) =>
+      point.courseId === courseId &&
+      point.hole === hole &&
+      point.target === target &&
+      point.variant === variant &&
+      point.source === 'gps',
+  )
+  const average = plainPinAverage(samples)
+  if (!average) return null
+  return { lat: average.lat, lng: average.lng, count: average.usedCount }
+}
+
 export function driveFeet(
   points: readonly PositionPoint[],
   courseId: string,
@@ -25,8 +45,8 @@ export function driveFeet(
   drive: DriveMark | undefined,
 ): { driveFt: number | null; remainingFt: number | null } {
   if (!drive) return { driveFt: null, remainingFt: null }
-  const tee = estimateTarget(points, { courseId, hole, target: 'tee', variant: teeVariant })
-  const basket = estimateTarget(points, { courseId, hole, target: 'basket', variant: basketVariant })
+  const tee = playPin(points, courseId, hole, 'tee', teeVariant)
+  const basket = playPin(points, courseId, hole, 'basket', basketVariant)
   return {
     driveFt: tee ? liveFeet(drive, tee) : null,
     remainingFt: basket ? liveFeet(drive, basket) : null,
