@@ -65,6 +65,9 @@ export function RoundSummary() {
           </li>
         ))}
       </ul>
+      <Link className="play-choice" data-testid="round-map" to={`/c/${course.id}/map/${round.id}`}>
+        Map
+      </Link>
       <button type="button" className="play-finish" data-testid="send-round" disabled={saving} onClick={() => void sendRound()}>
         {saving ? 'Sending…' : 'Send round'}
       </button>

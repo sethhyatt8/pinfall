@@ -2,6 +2,7 @@ import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { CourseHome } from './components/CourseHome.tsx'
+import { CourseMap } from './components/CourseMap.tsx'
 import { CourseList } from './components/CourseList.tsx'
 import { CourseMode } from './components/CourseMode.tsx'
 import { DataPort } from './components/DataPort.tsx'
@@ -25,6 +26,8 @@ export default function App() {
             <Route path="/c/:courseId/h/:hole" element={<MappingView />} />
             <Route path="/c/:courseId/round/:hole" element={<RoundView />} />
             <Route path="/c/:courseId/rounds/:roundId" element={<RoundSummary />} />
+            <Route path="/c/:courseId/map" element={<CourseMap />} />
+            <Route path="/c/:courseId/map/:roundId" element={<CourseMap />} />
             <Route path="/c/:courseId/h/:hole/details" element={<HoleView />} />
             <Route path="/c/:courseId/card" element={<Scorecard />} />
             <Route path="/c/:courseId/throw" element={<ThrowTool />} />

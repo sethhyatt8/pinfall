@@ -911,9 +911,156 @@ dialog.sheet {
   border-color: var(--color-tee);
 }
 
+.review-page {
+  height: 100svh;
+  max-height: 100svh;
+  min-height: 0;
+  overflow: hidden;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.review-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.review-modes button {
+  min-height: 56px;
+  border-radius: 16px;
+  border: 1px solid #3a4b40;
+  background: #18211c;
+  color: #f4f7f2;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.review-modes button[aria-pressed='true'] {
+  border: 0;
+  background: #d6f25c;
+  color: #17200a;
+}
+
+.review-pick {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+.review-pick button {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  min-width: 56px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid #3a4b40;
+  background: #18211c;
+  color: #f4f7f2;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.review-pick button[aria-pressed='true'] {
+  border-color: #d6f25c;
+  color: #d6f25c;
+}
+
+.review-swatch {
+  width: 14px;
+  height: 36px;
+  border-radius: 7px;
+  flex: 0 0 auto;
+}
+
+.review-empty,
+.review-detail {
+  margin: 0;
+  font-weight: 800;
+}
+
+.review-detail {
+  text-align: center;
+  font-size: 1.15rem;
+}
+
+.review-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #141c18;
+}
+
+.review-offline {
+  position: absolute;
+  z-index: 500;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 22, 20, 0.94);
+  color: #f4f7f2;
+  font-weight: 800;
+}
+
+.review-icon {
+  background: none;
+  border: 0;
+}
+
+.review-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #79d4ff;
+  color: #06202c;
+  font-weight: 800;
+  font-size: 1rem;
+  border: 2px solid #06202c;
+}
+
+.review-feet {
+  font-weight: 800;
+  font-size: 0.95rem;
+  text-align: center;
+  text-shadow: 0 1px 2px #101614, 0 0 6px #101614;
+  white-space: nowrap;
+}
+
+.review-hit {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.review-hit span {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  border: 2px solid #101614;
+}
+
 .leaflet-container {
   font-family: var(--font-sans);
   background: #141c18;
+  touch-action: none;
 }
 
 .leaflet-control-attribution {
