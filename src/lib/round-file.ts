@@ -30,14 +30,17 @@ export async function buildRoundFile(
   })
   const files: { name: string; data: Uint8Array }[] = []
   const attachments = []
+  const perHole = new Map<number, number>()
   let missingPhotos = 0
   for (const item of round.attachments ?? []) {
     const blob = await loadMedia(item.id)
-    const fileName = `files/hole-${item.hole}-${safeName(item.name)}`
     if (!blob) {
       missingPhotos += 1
       continue
     }
+    const index = (perHole.get(item.hole) ?? 0) + 1
+    perHole.set(item.hole, index)
+    const fileName = `files/hole-${item.hole}-${index}.${extensionForMime(item.mime)}`
     files.push({ name: fileName, data: new Uint8Array(await blob.arrayBuffer()) })
     attachments.push({ file: fileName, hole: item.hole, name: item.name, mime: item.mime, size: item.size })
   }
@@ -79,7 +82,26 @@ export async function buildRoundFile(
   return { file, missingPhotos }
 }
 
-function safeName(name: string): string {
-  const cleaned = name.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')
-  return (cleaned || 'file').slice(0, 80)
+function extensionForMime(mime: string): string {
+  const subtype = mime.toLowerCase().split(';')[0]?.split('/')[1]?.trim() ?? ''
+  const known: Record<string, string> = {
+    jpeg: 'jpg',
+    jpg: 'jpg',
+    png: 'png',
+    gif: 'gif',
+    webp: 'webp',
+    heic: 'heic',
+    heif: 'heif',
+    avif: 'avif',
+    mp4: 'mp4',
+    quicktime: 'mov',
+    webm: 'webm',
+    mpeg: 'mpg',
+    '3gpp': '3gp',
+    '3gpp2': '3g2',
+    'x-m4v': 'm4v',
+  }
+  if (known[subtype]) return known[subtype]
+  const cleaned = subtype.replace(/[^a-z0-9]+/g, '')
+  return cleaned.slice(0, 8) || 'bin'
 }

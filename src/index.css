@@ -1357,12 +1357,21 @@ dialog.sheet {
   font-size: 0.95rem;
 }
 
-.play-text {
+.play-text,
+.play-end {
   background: none;
   border: 0;
   color: var(--color-muted);
   min-height: 44px;
   font-weight: 700;
+}
+
+.play-end {
+  align-self: center;
+  width: auto;
+  margin-top: 12px;
+  padding: 0 8px;
+  font-size: 1rem;
 }
 
 .play-history {

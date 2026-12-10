@@ -29,6 +29,8 @@ export function RoundView() {
   const [mediaError, setMediaError] = useState<string | null>(null)
   const [spotNote, setSpotNote] = useState<{ hole: number; target: 'tee' | 'basket'; text: string } | null>(null)
   const [savingSpot, setSavingSpot] = useState<'tee' | 'basket' | null>(null)
+  const [confirmEnd, setConfirmEnd] = useState<number | null>(null)
+  const [ending, setEnding] = useState(false)
 
   const tee = hole ? resolveTee(hole, data.settings.lastTee[selectionKey(course?.id ?? '', hole.number)]) : undefined
   const basketId = hole ? resolveBasket(hole, data.settings.lastBasket[selectionKey(course?.id ?? '', hole.number)]) : 'A'
@@ -170,7 +172,18 @@ export function RoundView() {
       navigate(`/c/${course.id}/round/${next.number}`)
       return
     }
-    const finished = { ...round, finishedAt: Date.now() }
+    await closeAndSend(round)
+  }
+
+  async function endRound() {
+    if (!round || !course || !tee || ending) return
+    setEnding(true)
+    await closeAndSend(round)
+  }
+
+  async function closeAndSend(current: NonNullable<typeof round>) {
+    if (!course || !tee) return
+    const finished = { ...current, finishedAt: Date.now(), pinReadings: current.pinReadings ?? [] }
     finishRound(course.id)
     let sendResult: RoundShareResult | null = null
     let missingPhotos = 0
@@ -193,7 +206,7 @@ export function RoundView() {
     } catch {
       sendResult = 'failed'
     }
-    navigate(`/c/${course.id}/rounds/${round.id}`, { state: { sendResult, missingPhotos } })
+    navigate(`/c/${course.id}/rounds/${current.id}`, { state: { sendResult, missingPhotos } })
   }
 
   return (
@@ -298,6 +311,21 @@ export function RoundView() {
         </p>
       ))}
       {mediaError ? <p className="play-help">{mediaError}</p> : null}
+      {confirmEnd !== hole.number ? (
+        <button type="button" className="play-end" data-testid="end-round" onClick={() => setConfirmEnd(hole.number)}>
+          End round
+        </button>
+      ) : (
+        <div className="play-confirm">
+          <p>End this round? The holes you played are saved.</p>
+          <button type="button" className="play-secondary" data-testid="confirm-end-round" disabled={ending} onClick={() => void endRound()}>
+            {ending ? 'Sending…' : 'End and send'}
+          </button>
+          <button type="button" className="play-secondary" data-testid="keep-playing" disabled={ending} onClick={() => setConfirmEnd(null)}>
+            Keep playing
+          </button>
+        </div>
+      )}
     </main>
   )
 }
