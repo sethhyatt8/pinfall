@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Missing } from './Chrome.tsx'
 import { useStore } from '../context/store-context.ts'
 import { getCourse, getHole } from '../data/courses.ts'
@@ -10,7 +10,7 @@ import { locationHelpText } from '../lib/location.ts'
 import { mediaErrorText, saveMedia } from '../lib/media.ts'
 import { usablePinAccuracy } from '../lib/pin.ts'
 import { createId } from '../lib/persist.ts'
-import { ageLabel, driveFeet, liveFeet, playPin } from '../lib/play.ts'
+import { ageLabel, arrivedAtTee, driveFeet, liveFeet, playPin } from '../lib/play.ts'
 import { uploadFinishedRound } from '../lib/outbox.ts'
 import { activeRound } from '../lib/scoring.ts'
 
@@ -18,10 +18,11 @@ export function RoundView() {
   const { courseId = '', hole: holeParam = '' } = useParams()
   const course = getCourse(courseId)
   const hole = course ? getHole(course, Number(holeParam)) : undefined
-  const { data, mergedPoints, pinsReady, rememberHole, setStrokes, setRoundHole, setDrive, addAttachment, removeAttachment, addPinReading, finishRound } =
+  const { data, mergedPoints, pinsReady, rememberHole, setStrokes, setRoundHole, setWalkingTo, setDrive, addAttachment, removeAttachment, addPinReading, finishRound } =
     useStore()
   const geo = useGeolocation(true)
   const navigate = useNavigate()
+  const location = useLocation()
   const [now, setNow] = useState(() => Date.now())
   const [marking, setMarking] = useState(false)
   const [markError, setMarkError] = useState<string | null>(null)
@@ -30,6 +31,7 @@ export function RoundView() {
   const [savingSpot, setSavingSpot] = useState<'tee' | 'basket' | null>(null)
   const [confirmEnd, setConfirmEnd] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
+  const [arrivedHole, setArrivedHole] = useState<number | null>(null)
 
   const tee = hole ? resolveTee(hole, data.settings.lastTee[selectionKey(course?.id ?? '', hole.number)]) : undefined
   const basketId = hole ? resolveBasket(hole, data.settings.lastBasket[selectionKey(course?.id ?? '', hole.number)]) : 'A'
@@ -51,15 +53,40 @@ export function RoundView() {
     return () => window.clearInterval(id)
   }, [])
 
+  const round = course ? activeRound(data.rounds, course.id) : undefined
+  const routeWalk = Boolean(
+    location.state && typeof location.state === 'object' && (location.state as { toTee?: boolean }).toTee,
+  )
+  const wantsWalk = Boolean(hole && (round?.walkingTo === hole.number || routeWalk))
+  const teePin = course && hole && tee && pinsReady ? playPin(mergedPoints, course.id, hole.number, 'tee', tee.id) : null
+  const teeLat = teePin?.lat
+  const teeLng = teePin?.lng
+  const gpsOnTee = Boolean(
+    wantsWalk &&
+      hole &&
+      geo.fix &&
+      teeLat != null &&
+      teeLng != null &&
+      arrivedAtTee(geo.fix, { lat: teeLat, lng: teeLng }, geo.fix.accuracyM),
+  )
+  if (gpsOnTee && hole && arrivedHole !== hole.number) setArrivedHole(hole.number)
+  const onTee = hole != null && (arrivedHole === hole.number || gpsOnTee)
+  const walking = Boolean(wantsWalk && !onTee)
+
+  useEffect(() => {
+    if (!onTee || !course || round?.walkingTo == null) return
+    setWalkingTo(course.id, null)
+  }, [onTee, course, round?.walkingTo, setWalkingTo])
+
   if (!course || !hole || !tee) return <Missing message="That hole isn’t on this course." />
 
-  const round = activeRound(data.rounds, course.id)
   const strokes = round?.strokes[String(hole.number)]
   const drive = round?.drives?.[String(hole.number)]
   const photos = (round?.attachments ?? []).filter((item) => item.hole === hole.number)
   const basket = pinsReady ? playPin(mergedPoints, course.id, hole.number, 'basket', basketId) : null
-  const teePin = pinsReady ? playPin(mergedPoints, course.id, hole.number, 'tee', tee.id) : null
-  const feet = pinsReady && geo.fix && basket ? liveFeet(geo.fix, basket) : null
+  const target = walking ? teePin : basket
+  // Whole feet from the latest GPS fix. The basket number is left raw on purpose.
+  const feet = pinsReady && geo.fix && target ? liveFeet(geo.fix, target) : null
   const driveResult = driveFeet(mergedPoints, course.id, hole.number, tee.id, basketId, drive)
   const holeIndex = course.holes.findIndex((item) => item.number === hole.number)
   const next = holeIndex >= 0 && holeIndex < course.holes.length - 1 ? course.holes[holeIndex + 1] : undefined
@@ -69,7 +96,8 @@ export function RoundView() {
 
   const status: string[] = []
   if (!pinsReady) status.push('Checking saved pins…')
-  else if (!basket) status.push('No saved basket')
+  else if (walking && !teePin) status.push('No saved tee')
+  else if (!walking && !basket) status.push('No saved basket')
   if (geo.issue === 'denied' || geo.issue === 'unavailable') status.push('No location')
   else if (geo.issue === 'unsupported') status.push('No GPS')
   else if (!geo.fix) status.push('Waiting for GPS')
@@ -164,11 +192,19 @@ export function RoundView() {
     })
   }
 
+  function claimTee() {
+    if (!course || !hole) return
+    setArrivedHole(hole.number)
+    setWalkingTo(course.id, null)
+    if (geo.fix) void saveSpot('tee')
+  }
+
   async function finishHole() {
     if (!strokes || !round || !course || !tee) return
     if (next) {
+      setWalkingTo(course.id, next.number)
       setRoundHole(course.id, next.number)
-      navigate(`/c/${course.id}/round/${next.number}`)
+      navigate(`/c/${course.id}/round/${next.number}`, { state: { toTee: true } })
       return
     }
     await closeAndSend(round)
@@ -231,14 +267,28 @@ export function RoundView() {
           ))}
         </div>
       ) : null}
+      {onTee ? (
+        <p className="play-target" data-testid="on-tee">
+          On tee
+        </p>
+      ) : null}
       <p className="play-distance" data-testid="live-distance">
         {feet == null ? '—' : feet}
       </p>
-      <p className="play-unit">{feet == null ? status.join(' · ') : `ft to ${basketLabel}`}</p>
-      {feet != null ? <p className="play-fresh">{status.join(' · ')}</p> : null}
+      <p className="play-unit" data-testid="distance-label">
+        {walking ? `To hole ${hole.number} tee` : feet == null ? status.join(' · ') : `ft to ${basketLabel}`}
+      </p>
+      {(walking || feet != null) && status.length > 0 ? <p className="play-fresh">{status.join(' · ')}</p> : null}
       {geo.issue === 'denied' || geo.issue === 'unavailable' ? (
         <p className="play-help">{locationHelpText(geo.issue)}</p>
       ) : null}
+      {walking ? (
+        <button type="button" className="play-end" data-testid="im-on-tee" onClick={claimTee}>
+          I'm on the tee
+        </button>
+      ) : null}
+      {walking ? null : (
+      <>
       <button type="button" className="play-go" data-testid="at-tee" disabled={savingSpot !== null} onClick={() => void saveSpot('tee')}>
         {savingSpot === 'tee' ? 'Reading GPS…' : "I'm at the tee"}
       </button>
@@ -296,6 +346,8 @@ export function RoundView() {
         </p>
       ))}
       {mediaError ? <p className="play-help">{mediaError}</p> : null}
+      </>
+      )}
       {confirmEnd !== hole.number ? (
         <button type="button" className="play-end" data-testid="end-round" onClick={() => setConfirmEnd(hole.number)}>
           End round

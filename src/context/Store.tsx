@@ -358,6 +358,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [update],
   )
 
+  const setWalkingTo = useCallback(
+    (courseId: string, hole: number | null) => {
+      update((prev) => {
+        const rounds = prev.rounds.slice()
+        const index = rounds.findIndex((round) => round.courseId === courseId && round.finishedAt == null)
+        if (index < 0) return prev
+        const current = rounds[index]
+        if ((current.walkingTo ?? null) === hole) return prev
+        const next = { ...current }
+        if (hole == null) delete next.walkingTo
+        else next.walkingTo = hole
+        rounds[index] = next
+        return { ...prev, rounds }
+      })
+    },
+    [update],
+  )
+
   const setDrive = useCallback(
     (courseId: string, hole: number, drive: DriveMark | null) => {
       update((prev) => {
@@ -480,6 +498,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     clearStatOverride,
     setStrokes,
     setRoundHole,
+    setWalkingTo,
     setDrive,
     addAttachment,
     removeAttachment,

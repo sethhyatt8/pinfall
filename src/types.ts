@@ -103,6 +103,8 @@ export interface Round {
   strokes: Record<string, number>
   /** Hole the player should resume on. */
   hole?: number
+  /** Set after Finish hole until the phone reaches that hole's tee. */
+  walkingTo?: number
   /** Hole number string -> where the drive landed. */
   drives?: Record<string, DriveMark>
   attachments?: AttachmentMeta[]

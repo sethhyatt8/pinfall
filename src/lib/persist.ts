@@ -195,6 +195,9 @@ function sanitizeRounds(raw: unknown): Round[] | null {
     if (typeof item.hole === 'number' && Number.isInteger(item.hole) && item.hole >= 1 && item.hole <= 99) {
       round.hole = item.hole
     }
+    if (typeof item.walkingTo === 'number' && Number.isInteger(item.walkingTo) && item.walkingTo >= 1 && item.walkingTo <= 99) {
+      round.walkingTo = item.walkingTo
+    }
     const drives = sanitizeDrives(item.drives)
     if (drives && Object.keys(drives).length > 0) round.drives = drives
     const attachments = sanitizeAttachments(item.attachments)

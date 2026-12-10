@@ -1369,6 +1369,14 @@ dialog.sheet {
   font-size: 1.2rem;
 }
 
+.play-target {
+  margin: 0;
+  text-align: center;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
 .play-fresh,
 .play-drive {
   color: var(--color-muted);

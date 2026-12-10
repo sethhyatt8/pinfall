@@ -43,6 +43,7 @@ export interface StoreApi {
   clearStatOverride: (courseId: string, hole: number, tee: TeeId, basket: BasketId) => void
   setStrokes: (courseId: string, hole: number, strokes: number | null) => void
   setRoundHole: (courseId: string, hole: number) => void
+  setWalkingTo: (courseId: string, hole: number | null) => void
   setDrive: (courseId: string, hole: number, drive: DriveMark | null) => void
   addAttachment: (courseId: string, attachment: AttachmentMeta) => void
   removeAttachment: (courseId: string, attachmentId: string) => void

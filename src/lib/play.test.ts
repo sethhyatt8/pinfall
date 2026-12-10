@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { driveFeet, liveFeet, playPin } from './play.ts'
+import { arrivedAtTee, driveFeet, liveFeet, playPin, teeSnapRadiusM } from './play.ts'
 import type { PositionPoint } from '../types.ts'
 
 describe('play distances', () => {
@@ -32,6 +32,20 @@ describe('play distances', () => {
     const result = driveFeet([tee, pin], 'tamanend', 1, 'main', 'A', drive)
     expect(result.driveFt).toBeGreaterThan(100)
     expect(result.remainingFt).toBeGreaterThan(100)
+  })
+
+  it('snaps onto a tee inside 20 ft, or the GPS accuracy up to 35 ft', () => {
+    const tee = { lat: 40.18, lng: -75.03 }
+    const north = (meters: number) => ({ lat: tee.lat + meters / 111320, lng: tee.lng })
+    expect(teeSnapRadiusM(3)).toBeCloseTo(20 * 0.3048, 5)
+    expect(teeSnapRadiusM(8)).toBeCloseTo(8, 5)
+    expect(teeSnapRadiusM(40)).toBeCloseTo(35 * 0.3048, 5)
+    expect(teeSnapRadiusM(0)).toBeCloseTo(20 * 0.3048, 5)
+    expect(arrivedAtTee(north(5), tee, 4)).toBe(true)
+    expect(arrivedAtTee(north(15), tee, 4)).toBe(false)
+    expect(arrivedAtTee(north(10), tee, 15)).toBe(true)
+    expect(arrivedAtTee(north(12), tee, 50)).toBe(false)
+    expect(arrivedAtTee(null, tee, 4)).toBe(false)
   })
 
   it('moves the basket toward a new reading and ignores a 20 m fix', () => {

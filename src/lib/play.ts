@@ -16,6 +16,27 @@ export function liveFeet(
   return wholeFeet(meters)
 }
 
+const FOOT_M = 0.3048
+/** Walk-to-tee snaps inside this, or inside the GPS accuracy when that is wider. */
+export const TEE_SNAP_MIN_FT = 20
+export const TEE_SNAP_MAX_FT = 35
+
+export function teeSnapRadiusM(accuracyM: number | null | undefined): number {
+  const accuracy = typeof accuracyM === 'number' && Number.isFinite(accuracyM) && accuracyM > 0 ? accuracyM : 0
+  return Math.min(TEE_SNAP_MAX_FT * FOOT_M, Math.max(TEE_SNAP_MIN_FT * FOOT_M, accuracy))
+}
+
+/** True when the phone is close enough to treat the player as standing on the tee. */
+export function arrivedAtTee(
+  here: { lat: number; lng: number } | null,
+  tee: { lat: number; lng: number } | null,
+  accuracyM: number | null | undefined,
+): boolean {
+  if (!here || !tee) return false
+  const meters = haversineMeters(here, tee)
+  return Number.isFinite(meters) && meters <= teeSnapRadiusM(accuracyM)
+}
+
 export function playPin(
   points: readonly PositionPoint[],
   courseId: string,

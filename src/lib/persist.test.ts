@@ -80,6 +80,7 @@ describe('round fields', () => {
           courseId: 'tamanend',
           startedAt: 10,
           hole: 3,
+          walkingTo: 4,
           strokes: { '1': 3, '2': 4 },
           drives: { '1': { lat: 40.18, lng: -75.03, accuracyM: 4, timestamp: 11 } },
           attachments: [{ id: 'a1', hole: 1, name: 'disc.jpg', mime: 'image/jpeg', size: 1200, createdAt: 12 }],
@@ -104,6 +105,7 @@ describe('round fields', () => {
     if (!parsed.ok) return
     const round = parsed.data.rounds[0]
     expect(round?.hole).toBe(3)
+    expect(round?.walkingTo).toBe(4)
     expect(round?.drives?.['1']?.lat).toBe(40.18)
     expect(round?.attachments?.[0]?.name).toBe('disc.jpg')
     expect(round?.pinReadings?.[0]?.id).toBe('tap-1')
