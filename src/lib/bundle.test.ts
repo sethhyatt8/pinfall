@@ -3,12 +3,14 @@ import brandywineRaw from '../../public/data/brandywine-pins.json?raw'
 import tamanendRaw from '../../public/data/tamanend-pins.json?raw'
 import tylerRaw from '../../public/data/tyler-pins.json?raw'
 import { mergePinPoints, pointsFromBundle } from './bundle.ts'
+import { haversineMeters } from './geo.ts'
+import { playPin, wholeFeet } from './play.ts'
 import type { PositionPoint } from '../types.ts'
 
 describe('published pins', () => {
   it('ships every Tamanend tee and basket and no other course', () => {
     const tamanend = pointsFromBundle(JSON.parse(tamanendRaw))
-    expect(tamanend).toHaveLength(18)
+    expect(tamanend).toHaveLength(20)
     expect(tamanend.every((point) => point.courseId === 'tamanend' && point.source === 'gps')).toBe(true)
     for (let hole = 1; hole <= 9; hole += 1) {
       expect(tamanend.some((point) => point.hole === hole && point.target === 'tee' && point.variant === 'main')).toBe(true)
@@ -39,5 +41,21 @@ describe('published pins', () => {
     const merged = mergePinPoints([published], [local, extra])
     expect(merged.map((point) => point.id)).toEqual(['same', 'new'])
     expect(merged[0]?.lat).toBe(9)
+  })
+
+  it('counts the shipped hole 1 taps once when the phone already saved those ids', () => {
+    const published = pointsFromBundle(JSON.parse(tamanendRaw))
+    const teeId = 'aa930f96-f4cc-40c7-920a-a7372ac9ee50'
+    const basketId = 'c275442e-fc26-4315-a8dd-58d11eab350b'
+    const local = published.filter((point) => point.id === teeId || point.id === basketId)
+    expect(local).toHaveLength(2)
+    const merged = mergePinPoints(published, local)
+    expect(merged.filter((point) => point.id === teeId || point.id === basketId)).toHaveLength(2)
+    const tee = playPin(merged, 'tamanend', 1, 'tee', 'main')
+    const basket = playPin(merged, 'tamanend', 1, 'basket', 'A')
+    expect(tee?.count).toBe(2)
+    expect(basket?.count).toBe(2)
+    expect(tee && basket ? wholeFeet(haversineMeters(tee, basket)) : 0).toBe(314)
+    expect(playPin([...published, ...local], 'tamanend', 1, 'tee', 'main')?.count).toBe(3)
   })
 })

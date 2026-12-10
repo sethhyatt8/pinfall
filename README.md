@@ -85,7 +85,7 @@ The attribution stays on the map. Leaflet’s own credit stays too.
 npm run merge-readings -- path/to/pinfall-readings.json
 ```
 
-That reads the export, dedupes by reading id against `public/data/<course>-pins.json`, and writes the combined raw readings plus a pin for each tee and basket. The pin is the inverse-variance average. A sample farther than 8 m and farther than 3× its own accuracy is left out. A visit that already has raw fixes is not averaged a second time. Run the same file again and the ids already in the bundle are skipped.
+That reads the export, dedupes by reading id against `public/data/<course>-pins.json`, and writes the combined raw readings plus a pin for each tee and basket. The pin is the plain average of readings with accuracy of 15 m or better. A visit that already has raw fixes is not averaged a second time. Run the same file again and the ids already in the bundle are skipped. A phone that already saved one of those ids counts it once.
 
 3. Commit the updated `public/data/*-pins.json` and push to `main`. The next deploy publishes those coordinates. Tamanend already loads its published visits for live distance. A reading id that is both published and saved on the phone is counted once, and the phone’s copy is kept. New visits on the phone are included in the average. Brandywine and Tyler show a distance only after real pins are published the same way.
 

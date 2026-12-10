@@ -216,6 +216,30 @@
       "lng": -75.0340038153777,
       "accuracyM": 1.8214510993762647,
       "timestamp": 1794166781000
+    },
+    {
+      "id": "aa930f96-f4cc-40c7-920a-a7372ac9ee50",
+      "role": "visit",
+      "courseId": "tamanend",
+      "hole": 1,
+      "target": "tee",
+      "variant": "main",
+      "lat": 40.180154583999084,
+      "lng": -75.03499935722277,
+      "accuracyM": 4.506025882161308,
+      "timestamp": 1796930204999
+    },
+    {
+      "id": "c275442e-fc26-4315-a8dd-58d11eab350b",
+      "role": "visit",
+      "courseId": "tamanend",
+      "hole": 1,
+      "target": "basket",
+      "variant": "A",
+      "lat": 40.17973516052894,
+      "lng": -75.03605036661493,
+      "accuracyM": 5.230171982678431,
+      "timestamp": 1796930311999
     }
   ],
   "pins": [
@@ -223,20 +247,20 @@
       "hole": 1,
       "target": "basket",
       "variant": "A",
-      "lat": 40.179735883436905,
-      "lng": -75.03597400539557,
-      "accuracyM": 1.332689931577099,
-      "usedCount": 1,
+      "lat": 40.17973552198292,
+      "lng": -75.03601218600525,
+      "accuracyM": 3.2814309571277653,
+      "usedCount": 2,
       "rejectedCount": 0
     },
     {
       "hole": 1,
       "target": "tee",
       "variant": "main",
-      "lat": 40.18012575011192,
-      "lng": -75.03503890181935,
-      "accuracyM": 1.4352935815971495,
-      "usedCount": 1,
+      "lat": 40.1801401670555,
+      "lng": -75.03501912952106,
+      "accuracyM": 2.9706597318792287,
+      "usedCount": 2,
       "rejectedCount": 0
     },
     {
@@ -275,7 +299,7 @@
       "variant": "main",
       "lat": 40.17947703752475,
       "lng": -75.03521341392936,
-      "accuracyM": 1,
+      "accuracyM": 0.778252187613511,
       "usedCount": 1,
       "rejectedCount": 0
     },
@@ -345,7 +369,7 @@
       "variant": "A",
       "lat": 40.178229275280955,
       "lng": -75.0328913137455,
-      "accuracyM": 1,
+      "accuracyM": 0.8441701850858445,
       "usedCount": 1,
       "rejectedCount": 0
     },
