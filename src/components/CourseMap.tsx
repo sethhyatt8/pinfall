@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Circle, MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import type { TileEvent } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -20,7 +21,14 @@ import {
   type ReviewDrive,
   type ReviewRound,
 } from '../lib/review.ts'
+import { labelFontPx, radiusMeters, showDriveFeet, showHoleLabel } from '../lib/map-scale.ts'
 import { ESRI_ATTRIBUTION, ESRI_TILES } from '../lib/tiles.ts'
+
+const MapZoomContext = createContext(17)
+
+const TEE_RADIUS_M = 2.4
+const BASKET_RADIUS_M = 1.8
+const DRIVE_RADIUS_M = 2.2
 
 export function CourseMap() {
   const { courseId = '', roundId: roundParam = '' } = useParams()
@@ -87,8 +95,14 @@ export function CourseMap() {
   const holeDrives = hole ? drivesForHole(rounds, hole.hole, hole.tee) : []
   const detail = mode === 'hole' ? holeDrives.find((drive) => drive.roundId === pickedDrive) ?? null : null
   const colorOf = new Map(rounds.map((round, index) => [round.id, reviewColor(index)]))
-  const fitKey = holes.map((item) => `${item.hole}:${item.tee?.lat ?? ''}:${item.basket?.lat ?? ''}`).join('|')
-  const fitPoints = holes.flatMap((item) => [item.tee, item.basket].filter((point) => point != null))
+  const coursePoints = holes.flatMap((item) => [item.tee, item.basket].filter((point) => point != null))
+  const holePoints = [
+    hole?.tee ?? null,
+    hole?.basket ?? null,
+    ...holeDrives.map((drive) => ({ lat: drive.lat, lng: drive.lng })),
+  ].filter((point) => point != null)
+  const fitPoints = mode === 'hole' ? holePoints : coursePoints
+  const fitKey = `${mode}:${mode === 'hole' ? hole?.hole ?? '' : 'all'}:${fitPoints.map((point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`).join('|')}`
 
   return (
     <main className="page review-page">
@@ -154,7 +168,9 @@ export function CourseMap() {
         )}
         <MapContainer
           center={[course.center.lat, course.center.lng]}
-          zoom={16}
+          zoom={17}
+          maxZoom={21}
+          zoomSnap={0.25}
           className="map-canvas"
           zoomControl
           attributionControl
@@ -162,32 +178,50 @@ export function CourseMap() {
           scrollWheelZoom
           dragging
         >
-          {online ? <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxZoom={19} maxNativeZoom={19} /> : null}
-          <Frame fitKey={fitKey} fitPoints={fitPoints} fallback={course.center} />
+          {online ? <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxZoom={21} maxNativeZoom={19} /> : null}
+          <Frame fitKey={fitKey} fitPoints={fitPoints} fallback={course.center} maxZoom={mode === 'hole' ? 20 : 18} />
           <WatchZoom />
           <InvalidateSize />
           <ReleaseHungTiles />
-          {holes.map((item) => (
-            <HoleShape key={item.hole} hole={item.hole} tee={item.tee} basket={item.basket} />
-          ))}
-          {mode === 'round'
-            ? roundDrives.map((drive) => (
-                <DriveMarking key={`${drive.roundId}-${drive.hole}`} drive={drive} tee={holes.find((item) => item.hole === drive.hole)?.tee ?? null} color={colorOf.get(drive.roundId) ?? '#d6f25c'} labeled />
-              ))
-            : holeDrives.map((drive) => (
-                <DriveMarking
-                  key={`${drive.roundId}-${drive.hole}`}
-                  drive={drive}
-                  tee={null}
-                  color={colorOf.get(drive.roundId) ?? '#d6f25c'}
-                  labeled={false}
-                  onPick={() => setPickedDrive(drive.roundId)}
-                />
-              ))}
+          <ZoomScope>
+            {holes.map((item) => (
+              <HoleShape key={item.hole} hole={item.hole} tee={item.tee} basket={item.basket} />
+            ))}
+            {mode === 'round'
+              ? roundDrives.map((drive) => (
+                  <DriveMarking key={`${drive.roundId}-${drive.hole}`} drive={drive} tee={holes.find((item) => item.hole === drive.hole)?.tee ?? null} color={colorOf.get(drive.roundId) ?? '#d6f25c'} labeled />
+                ))
+              : holeDrives.map((drive) => (
+                  <DriveMarking
+                    key={`${drive.roundId}-${drive.hole}`}
+                    drive={drive}
+                    tee={null}
+                    color={colorOf.get(drive.roundId) ?? '#d6f25c'}
+                    labeled={false}
+                    onPick={() => setPickedDrive(drive.roundId)}
+                  />
+                ))}
+          </ZoomScope>
         </MapContainer>
       </div>
     </main>
   )
+}
+
+function ZoomScope({ children }: { children: ReactNode }) {
+  const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  useEffect(() => {
+    const write = () => setZoom(map.getZoom())
+    write()
+    map.on('zoom', write)
+    map.on('zoomend', write)
+    return () => {
+      map.off('zoom', write)
+      map.off('zoomend', write)
+    }
+  }, [map])
+  return <MapZoomContext.Provider value={zoom}>{children}</MapZoomContext.Provider>
 }
 
 function HoleShape({
@@ -199,6 +233,7 @@ function HoleShape({
   tee: { lat: number; lng: number } | null
   basket: { lat: number; lng: number } | null
 }) {
+  const zoom = useContext(MapZoomContext)
   return (
     <>
       {tee && basket ? (
@@ -207,18 +242,12 @@ function HoleShape({
             [tee.lat, tee.lng],
             [basket.lat, basket.lng],
           ]}
-          pathOptions={{ color: '#f4f7f2', weight: 2, opacity: 0.8, interactive: false }}
+          pathOptions={{ color: '#f4f7f2', weight: 1.5, opacity: 0.75, interactive: false }}
         />
       ) : null}
-      {tee ? <Marker position={[tee.lat, tee.lng]} icon={holeIcon(hole)} interactive={false} zIndexOffset={200} /> : null}
-      {basket ? (
-        <CircleMarker
-          center={[basket.lat, basket.lng]}
-          radius={6}
-          interactive={false}
-          pathOptions={{ color: '#2a0d06', weight: 2, fillColor: '#ff6b3d', fillOpacity: 1 }}
-        />
-      ) : null}
+      {tee ? <GroundDot position={tee} groundRadiusM={TEE_RADIUS_M} fill="#79d4ff" testId="tee-dot" /> : null}
+      {basket ? <GroundDot position={basket} groundRadiusM={BASKET_RADIUS_M} fill="#ff6b3d" testId="basket-dot" /> : null}
+      {tee && showHoleLabel(zoom) ? <Marker position={[tee.lat, tee.lng]} icon={holeIcon(hole, labelFontPx(zoom))} interactive={false} zIndexOffset={500} /> : null}
     </>
   )
 }
@@ -236,6 +265,8 @@ function DriveMarking({
   labeled: boolean
   onPick?: () => void
 }) {
+  const zoom = useContext(MapZoomContext)
+  const position = { lat: drive.lat, lng: drive.lng }
   return (
     <>
       {tee ? (
@@ -244,44 +275,90 @@ function DriveMarking({
             [tee.lat, tee.lng],
             [drive.lat, drive.lng],
           ]}
-          pathOptions={{ color, weight: 4, opacity: 0.95, interactive: false }}
+          pathOptions={{ color, weight: 2, opacity: 0.9, interactive: false }}
         />
       ) : null}
-      <Marker
-        position={[drive.lat, drive.lng]}
-        icon={labeled ? feetIcon(drive.driveFt, color) : dotIcon(color, drive.roundId)}
-        zIndexOffset={400}
-        eventHandlers={onPick ? { click: onPick } : undefined}
+      <GroundDot position={position} groundRadiusM={DRIVE_RADIUS_M} fill={color} testId="drive-dot" roundId={drive.roundId} onClick={onPick} />
+      {labeled && showDriveFeet(zoom) ? (
+        <Marker position={[drive.lat, drive.lng]} icon={feetIcon(drive.driveFt, color, labelFontPx(zoom))} interactive={false} zIndexOffset={450} />
+      ) : null}
+    </>
+  )
+}
+
+function GroundDot({
+  position,
+  groundRadiusM,
+  fill,
+  testId,
+  roundId,
+  onClick,
+}: {
+  position: { lat: number; lng: number }
+  groundRadiusM: number
+  fill: string
+  testId: string
+  roundId?: string
+  onClick?: () => void
+}) {
+  const zoom = useContext(MapZoomContext)
+  const radius = radiusMeters(position.lat, zoom, groundRadiusM)
+  const dotRef = useRef<L.Circle | null>(null)
+  const hitRef = useRef<L.Circle | null>(null)
+  useEffect(() => {
+    const dot = dotRef.current?.getElement()
+    const hit = hitRef.current?.getElement()
+    const target = hit ?? dot
+    if (dot) {
+      dot.setAttribute('data-dot', testId)
+      if (hit) dot.removeAttribute('data-testid')
+    }
+    if (!target) return
+    target.setAttribute('data-testid', testId)
+    if (roundId) target.setAttribute('data-round', roundId)
+  }, [onClick, radius, roundId, testId])
+  return (
+    <>
+      {onClick ? (
+        <Circle
+          ref={hitRef}
+          center={[position.lat, position.lng]}
+          radius={Math.max(radius * 2.2, radius)}
+          bubblingMouseEvents={false}
+          eventHandlers={{ click: onClick }}
+          pathOptions={{ color: fill, weight: 0, opacity: 0, fillColor: fill, fillOpacity: 0 }}
+        />
+      ) : null}
+      <Circle
+        ref={dotRef}
+        center={[position.lat, position.lng]}
+        radius={radius}
+        interactive={false}
+        bubblingMouseEvents={false}
+        pathOptions={{ color: '#f4f7f2', weight: 1, opacity: 0.95, fillColor: fill, fillOpacity: 0.92 }}
       />
     </>
   )
 }
 
-function holeIcon(hole: number): L.DivIcon {
+function holeIcon(hole: number, px: number): L.DivIcon {
+  const width = Math.ceil(px * 1.4)
   return L.divIcon({
     className: 'review-icon',
-    html: `<div class="review-num" data-testid="hole-pin" data-hole="${hole}">${hole}</div>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
+    html: `<div class="review-num" data-testid="hole-pin" data-hole="${hole}" style="font-size:${px}px">${hole}</div>`,
+    iconSize: [width, px + 2],
+    iconAnchor: [width / 2, px + 7],
   })
 }
 
-function feetIcon(feet: number | null, color: string): L.DivIcon {
+function feetIcon(feet: number | null, color: string, px: number): L.DivIcon {
   const label = feet == null ? '' : `${feet} ft`
+  const width = Math.ceil(Math.max(px * 2, label.length * px * 0.62))
   return L.divIcon({
     className: 'review-icon',
-    html: `<div class="review-feet" data-testid="drive-feet" style="color:${color}">${label}</div>`,
-    iconSize: [72, 24],
-    iconAnchor: [36, 28],
-  })
-}
-
-function dotIcon(color: string, roundId: string): L.DivIcon {
-  return L.divIcon({
-    className: 'review-icon',
-    html: `<button type="button" class="review-hit" data-testid="drive-dot" data-round="${roundId}"><span style="background:${color}"></span></button>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
+    html: `<div class="review-feet" data-testid="drive-feet" style="color:${color};font-size:${px}px">${label}</div>`,
+    iconSize: [width, px + 2],
+    iconAnchor: [width / 2, -2],
   })
 }
 
@@ -289,17 +366,21 @@ function Frame({
   fitKey,
   fitPoints,
   fallback,
+  maxZoom,
 }: {
   fitKey: string
   fitPoints: { lat: number; lng: number }[]
   fallback: { lat: number; lng: number }
+  maxZoom: number
 }) {
   const map = useMap()
   const pointsRef = useRef(fitPoints)
   const fallbackRef = useRef(fallback)
+  const maxZoomRef = useRef(maxZoom)
   useEffect(() => {
     pointsRef.current = fitPoints
     fallbackRef.current = fallback
+    maxZoomRef.current = maxZoom
   })
   useEffect(() => {
     map.invalidateSize()
@@ -311,11 +392,11 @@ function Frame({
     }
     const first = points[0]
     if (points.length === 1 && first) {
-      map.setView([first.lat, first.lng], 18, { animate: false })
+      map.setView([first.lat, first.lng], Math.min(19, maxZoomRef.current), { animate: false })
       return
     }
     const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng] as [number, number]))
-    map.fitBounds(bounds.pad(0.35), { animate: false, maxZoom: 18 })
+    map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: maxZoomRef.current })
   }, [fitKey, map])
   return null
 }
