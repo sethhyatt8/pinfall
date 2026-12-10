@@ -192,11 +192,13 @@ export function RoundView() {
     })
   }
 
-  function claimTee() {
+  function tapTee() {
     if (!course || !hole) return
-    setArrivedHole(hole.number)
-    setWalkingTo(course.id, null)
-    if (geo.fix) void saveSpot('tee')
+    if (walking) {
+      setArrivedHole(hole.number)
+      setWalkingTo(course.id, null)
+    }
+    void saveSpot('tee')
   }
 
   async function finishHole() {
@@ -282,14 +284,7 @@ export function RoundView() {
       {geo.issue === 'denied' || geo.issue === 'unavailable' ? (
         <p className="play-help">{locationHelpText(geo.issue)}</p>
       ) : null}
-      {walking ? (
-        <button type="button" className="play-end" data-testid="im-on-tee" onClick={claimTee}>
-          I'm on the tee
-        </button>
-      ) : null}
-      {walking ? null : (
-      <>
-      <button type="button" className="play-go" data-testid="at-tee" disabled={savingSpot !== null} onClick={() => void saveSpot('tee')}>
+      <button type="button" className="play-go" data-testid="at-tee" disabled={savingSpot !== null} onClick={tapTee}>
         {savingSpot === 'tee' ? 'Reading GPS…' : "I'm at the tee"}
       </button>
       <p className={`play-pin-count${spotForHole?.target === 'tee' && spotForHole.text.startsWith('✓') ? ' saved' : ''}`} data-testid="tee-readings">
@@ -301,6 +296,8 @@ export function RoundView() {
       <p className={`play-pin-count${spotForHole?.target === 'basket' && spotForHole.text.startsWith('✓') ? ' saved' : ''}`} data-testid="basket-readings">
         {spotLine('basket', basket?.count ?? 0)}
       </p>
+      {walking ? null : (
+      <>
       <button type="button" className="play-go" data-testid="mark-drive" disabled={marking} onClick={() => void markDrive()}>
         {marking ? 'Reading GPS…' : drive ? 'Mark again' : 'Mark drive landing'}
       </button>
