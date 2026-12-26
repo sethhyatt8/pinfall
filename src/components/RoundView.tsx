@@ -32,6 +32,7 @@ export function RoundView() {
   const [confirmEnd, setConfirmEnd] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
   const [arrivedHole, setArrivedHole] = useState<number | null>(null)
+  const [skippedHole, setSkippedHole] = useState<number | null>(null)
 
   const tee = hole ? resolveTee(hole, data.settings.lastTee[selectionKey(course?.id ?? '', hole.number)]) : undefined
   const basketId = hole ? resolveBasket(hole, data.settings.lastBasket[selectionKey(course?.id ?? '', hole.number)]) : 'A'
@@ -71,7 +72,7 @@ export function RoundView() {
   )
   if (gpsOnTee && hole && arrivedHole !== hole.number) setArrivedHole(hole.number)
   const onTee = hole != null && (arrivedHole === hole.number || gpsOnTee)
-  const walking = Boolean(wantsWalk && !onTee)
+  const walking = Boolean(wantsWalk && !onTee && skippedHole !== hole?.number)
 
   useEffect(() => {
     if (!onTee || !course || round?.walkingTo == null) return
@@ -165,6 +166,7 @@ export function RoundView() {
         accuracyM: accuracy,
         timestamp: reading.timestamp || Date.now(),
       })
+      leaveWalk()
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? Number(error.code) : 0
       setMarkError(code === 1 ? locationHelpText('denied') : 'No location. Stand in the open and mark again.')
@@ -192,6 +194,13 @@ export function RoundView() {
     })
   }
 
+  /** Ends the walk to this tee without storing a tee reading. */
+  function leaveWalk() {
+    if (!course || !hole || !walking) return
+    setSkippedHole(hole.number)
+    setWalkingTo(course.id, null)
+  }
+
   function tapTee() {
     if (!course || !hole) return
     if (walking) {
@@ -199,6 +208,12 @@ export function RoundView() {
       setWalkingTo(course.id, null)
     }
     void saveSpot('tee')
+  }
+
+  function changeStrokes(strokes: number | null) {
+    if (!course || !hole) return
+    leaveWalk()
+    setStrokes(course.id, hole.number, strokes)
   }
 
   async function finishHole() {
@@ -284,6 +299,11 @@ export function RoundView() {
       {geo.issue === 'denied' || geo.issue === 'unavailable' ? (
         <p className="play-help">{locationHelpText(geo.issue)}</p>
       ) : null}
+      {walking ? (
+        <button type="button" className="play-text" data-testid="show-basket" onClick={leaveWalk}>
+          Show distance to {basketLabel}
+        </button>
+      ) : null}
       <button type="button" className="play-go" data-testid="at-tee" disabled={savingSpot !== null} onClick={tapTee}>
         {savingSpot === 'tee' ? 'Reading GPS…' : "I'm at the tee"}
       </button>
@@ -296,8 +316,7 @@ export function RoundView() {
       <p className={`play-pin-count${spotForHole?.target === 'basket' && spotForHole.text.startsWith('✓') ? ' saved' : ''}`} data-testid="basket-readings">
         {spotLine('basket', basket?.count ?? 0)}
       </p>
-      {walking ? null : (
-      <>
+      <p className="play-help">Tee and basket taps are optional. Tap one only when you’re standing there.</p>
       <button type="button" className="play-go" data-testid="mark-drive" disabled={marking} onClick={() => void markDrive()}>
         {marking ? 'Reading GPS…' : drive ? 'Mark again' : 'Mark drive landing'}
       </button>
@@ -309,11 +328,11 @@ export function RoundView() {
       ) : null}
       {markError ? <p className="play-help">{markError}</p> : null}
       <div className="play-score">
-        <button type="button" aria-label="Fewer strokes" onClick={() => setStrokes(course.id, hole.number, strokes == null || strokes <= 1 ? null : strokes - 1)}>
+        <button type="button" aria-label="Fewer strokes" onClick={() => changeStrokes(strokes == null || strokes <= 1 ? null : strokes - 1)}>
           −
         </button>
         <p data-testid="strokes">{strokes ?? '—'}</p>
-        <button type="button" aria-label="More strokes" onClick={() => setStrokes(course.id, hole.number, (strokes ?? 0) + 1)}>
+        <button type="button" aria-label="More strokes" onClick={() => changeStrokes((strokes ?? 0) + 1)}>
           +
         </button>
       </div>
@@ -343,8 +362,6 @@ export function RoundView() {
         </p>
       ))}
       {mediaError ? <p className="play-help">{mediaError}</p> : null}
-      </>
-      )}
       {confirmEnd !== hole.number ? (
         <button type="button" className="play-end" data-testid="end-round" onClick={() => setConfirmEnd(hole.number)}>
           End round
