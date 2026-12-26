@@ -1053,6 +1053,138 @@ dialog.sheet {
   border: 2px solid #101614;
 }
 
+.results-page {
+  gap: 12px;
+  padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.results-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.results-modes {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.results-modes button:disabled,
+.results-photos button:disabled {
+  opacity: 0.45;
+}
+
+.results-map {
+  display: flex;
+  flex: 0 0 auto;
+  height: 48svh;
+}
+
+.results-map .review-map {
+  width: 100%;
+}
+
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.results-list h2 {
+  display: flex;
+  justify-content: space-between;
+}
+
+.results-list button {
+  border: 1px solid #3a4b40;
+  border-radius: 16px;
+  background: #18211c;
+  color: #f4f7f2;
+}
+
+.results-list > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.results-list strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.results-list small,
+.results-chart {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.results-when {
+  flex: 1 1 auto;
+}
+
+.results-when small {
+  display: block;
+}
+
+.results-holes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.results-holes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+}
+
+.results-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.results-photos img,
+.results-photos video {
+  width: 100%;
+  max-height: 70svh;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #141c18;
+}
+
+.results-photos div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+}
+
+.results-photos button {
+  min-width: 56px;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid #3a4b40;
+  background: #18211c;
+  color: #f4f7f2;
+}
+
+.results-chart summary {
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.results-chart table {
+  width: 100%;
+  text-align: left;
+}
+
 .leaflet-container {
   font-family: var(--font-sans);
   background: #141c18;

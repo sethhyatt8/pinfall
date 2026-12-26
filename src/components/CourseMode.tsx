@@ -50,6 +50,9 @@ export function CourseMode() {
       <Link className="play-choice" data-testid="course-map" to={`/c/${course.id}/map`}>
         Map
       </Link>
+      <Link className="play-choice" data-testid="my-rounds" to={`/c/${course.id}/results`}>
+        My rounds
+      </Link>
       <button type="button" className="play-secondary" data-testid="send-readings" onClick={() => void sendReadings()}>
         Send readings
       </button>

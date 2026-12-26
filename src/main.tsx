@@ -5,9 +5,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import { openReturnRoute } from './lib/results-return.ts'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root')
+
+openReturnRoute()
 
 createRoot(root).render(
   <StrictMode>

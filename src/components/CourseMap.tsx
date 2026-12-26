@@ -7,54 +7,45 @@ import 'leaflet/dist/leaflet.css'
 import { Link, Navigate, useParams } from 'react-router'
 import { useStore } from '../context/store-context.ts'
 import { getCourse } from '../data/courses.ts'
-import { resolveBasket, resolveTee, selectionKey } from '../lib/holes.ts'
+import { useReviewHoles } from '../hooks/useReviewHoles.ts'
 import {
   driveDetail,
   drivesForHole,
   drivesForRound,
   loadRemoteRounds,
   reviewColor,
-  reviewHoles,
   reviewWhen,
   roundStrokes,
   roundsForReview,
   type ReviewDrive,
+  type ReviewHole,
   type ReviewRound,
 } from '../lib/review.ts'
 import { labelFontPx, radiusMeters, showDriveFeet, showHoleLabel } from '../lib/map-scale.ts'
 import { ESRI_ATTRIBUTION, ESRI_TILES } from '../lib/tiles.ts'
+import type { CourseSeed } from '../types.ts'
 
 const MapZoomContext = createContext(17)
 
 const TEE_RADIUS_M = 2.4
 const BASKET_RADIUS_M = 1.8
 const DRIVE_RADIUS_M = 2.2
+/** Three lines of map credit on a phone. The lowest hole stays above it. */
+const ATTRIBUTION_PX = 60
 
 export function CourseMap() {
   const { courseId = '', roundId: roundParam = '' } = useParams()
   const course = getCourse(courseId)
-  const { data, mergedPoints } = useStore()
+  const { data } = useStore()
   const [mode, setMode] = useState<'round' | 'hole'>('round')
   const [holeNumber, setHoleNumber] = useState(1)
   const [pickedRound, setPickedRound] = useState(roundParam)
   const [pickedDrive, setPickedDrive] = useState<string | null>(null)
-  const [online, setOnline] = useState(() => navigator.onLine)
   const [remote, setRemote] = useState<ReviewRound[]>([])
 
   useEffect(() => {
     if (course) document.title = `Map · ${course.shortName} · Pinfall`
   }, [course])
-
-  useEffect(() => {
-    const up = () => setOnline(true)
-    const down = () => setOnline(false)
-    window.addEventListener('online', up)
-    window.addEventListener('offline', down)
-    return () => {
-      window.removeEventListener('online', up)
-      window.removeEventListener('offline', down)
-    }
-  }, [])
 
   useEffect(() => {
     if (!courseId) return
@@ -71,21 +62,7 @@ export function CourseMap() {
     () => (course ? roundsForReview(course.id, data.rounds, remote) : []),
     [course, data.rounds, remote],
   )
-  const holes = useMemo(() => {
-    if (!course) return []
-    return reviewHoles(
-      course,
-      mergedPoints,
-      (hole) => {
-        const item = course.holes.find((entry) => entry.number === hole)
-        return item ? resolveTee(item, data.settings.lastTee[selectionKey(course.id, hole)]).id : 'main'
-      },
-      (hole) => {
-        const item = course.holes.find((entry) => entry.number === hole)
-        return item ? resolveBasket(item, data.settings.lastBasket[selectionKey(course.id, hole)]) : 'A'
-      },
-    )
-  }, [course, data.settings.lastBasket, data.settings.lastTee, mergedPoints])
+  const holes = useReviewHoles(course)
 
   if (!course) return <Navigate to="/" replace />
 
@@ -160,51 +137,87 @@ export function CourseMap() {
           {driveDetail(detail)}
         </p>
       ) : null}
-      <div className="review-map" data-testid="review-map">
-        {online ? null : (
-          <p className="review-offline" data-testid="map-offline">
-            No satellite photo. The map needs a connection.
-          </p>
-        )}
-        <MapContainer
-          center={[course.center.lat, course.center.lng]}
-          zoom={17}
-          maxZoom={21}
-          zoomSnap={0.25}
-          className="map-canvas"
-          zoomControl
-          attributionControl
-          touchZoom
-          scrollWheelZoom
-          dragging
-        >
-          {online ? <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxZoom={21} maxNativeZoom={19} /> : null}
-          <Frame fitKey={fitKey} fitPoints={fitPoints} fallback={course.center} maxZoom={mode === 'hole' ? 20 : 18} />
-          <WatchZoom />
-          <InvalidateSize />
-          <ReleaseHungTiles />
-          <ZoomScope>
-            {holes.map((item) => (
-              <HoleShape key={item.hole} hole={item.hole} tee={item.tee} basket={item.basket} />
+      <ReviewMap course={course} holes={holes} fitKey={fitKey} fitPoints={fitPoints} maxZoom={mode === 'hole' ? 20 : 18}>
+        {mode === 'round'
+          ? roundDrives.map((drive) => (
+              <DriveMarking key={`${drive.roundId}-${drive.hole}`} drive={drive} tee={holes.find((item) => item.hole === drive.hole)?.tee ?? null} color={colorOf.get(drive.roundId) ?? '#d6f25c'} labeled />
+            ))
+          : holeDrives.map((drive) => (
+              <DriveMarking
+                key={`${drive.roundId}-${drive.hole}`}
+                drive={drive}
+                tee={null}
+                color={colorOf.get(drive.roundId) ?? '#d6f25c'}
+                labeled={false}
+                onPick={() => setPickedDrive(drive.roundId)}
+              />
             ))}
-            {mode === 'round'
-              ? roundDrives.map((drive) => (
-                  <DriveMarking key={`${drive.roundId}-${drive.hole}`} drive={drive} tee={holes.find((item) => item.hole === drive.hole)?.tee ?? null} color={colorOf.get(drive.roundId) ?? '#d6f25c'} labeled />
-                ))
-              : holeDrives.map((drive) => (
-                  <DriveMarking
-                    key={`${drive.roundId}-${drive.hole}`}
-                    drive={drive}
-                    tee={null}
-                    color={colorOf.get(drive.roundId) ?? '#d6f25c'}
-                    labeled={false}
-                    onPick={() => setPickedDrive(drive.roundId)}
-                  />
-                ))}
-          </ZoomScope>
-        </MapContainer>
-      </div>
+      </ReviewMap>
     </main>
+  )
+}
+
+/** The satellite photo with each hole's tee and basket. The drives are passed as children. */
+export function ReviewMap({
+  course,
+  holes,
+  fitKey,
+  fitPoints,
+  maxZoom,
+  children,
+}: {
+  course: CourseSeed
+  holes: readonly ReviewHole[]
+  fitKey: string
+  fitPoints: { lat: number; lng: number }[]
+  maxZoom: number
+  children: ReactNode
+}) {
+  const [online, setOnline] = useState(() => navigator.onLine)
+
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => {
+      window.removeEventListener('online', up)
+      window.removeEventListener('offline', down)
+    }
+  }, [])
+
+  return (
+    <div className="review-map" data-testid="review-map">
+      {online ? null : (
+        <p className="review-offline" data-testid="map-offline">
+          No satellite photo. The map needs a connection.
+        </p>
+      )}
+      <MapContainer
+        center={[course.center.lat, course.center.lng]}
+        zoom={17}
+        maxZoom={21}
+        zoomSnap={0.25}
+        className="map-canvas"
+        zoomControl
+        attributionControl
+        touchZoom
+        scrollWheelZoom
+        dragging
+      >
+        {online ? <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxZoom={21} maxNativeZoom={19} /> : null}
+        <Frame fitKey={fitKey} fitPoints={fitPoints} fallback={course.center} maxZoom={maxZoom} />
+        <WatchZoom />
+        <InvalidateSize />
+        <ReleaseHungTiles />
+        <ZoomScope>
+          {holes.map((item) => (
+            <HoleShape key={item.hole} hole={item.hole} tee={item.tee} basket={item.basket} />
+          ))}
+          {children}
+        </ZoomScope>
+      </MapContainer>
+    </div>
   )
 }
 
@@ -252,7 +265,7 @@ function HoleShape({
   )
 }
 
-function DriveMarking({
+export function DriveMarking({
   drive,
   tee,
   color,
@@ -396,7 +409,7 @@ function Frame({
       return
     }
     const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng] as [number, number]))
-    map.fitBounds(bounds, { animate: false, padding: [12, 12], maxZoom: maxZoomRef.current })
+    map.fitBounds(bounds, { animate: false, paddingTopLeft: [12, 12], paddingBottomRight: [12, ATTRIBUTION_PX], maxZoom: maxZoomRef.current })
   }, [fitKey, map])
   return null
 }
