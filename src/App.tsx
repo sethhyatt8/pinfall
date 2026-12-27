@@ -1,4 +1,4 @@
-import { Component } from 'react'
+import { Component, lazy, Suspense } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { CourseHome } from './components/CourseHome.tsx'
@@ -14,6 +14,9 @@ import { Scorecard } from './components/Scorecard.tsx'
 import { ThrowTool } from './components/ThrowTool.tsx'
 import { StoreProvider } from './context/Store.tsx'
 
+// Sign-in code loads only with this page, so a round starts as fast as before.
+const MyRounds = lazy(() => import('./components/MyRounds.tsx'))
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -28,6 +31,14 @@ export default function App() {
             <Route path="/c/:courseId/rounds/:roundId" element={<RoundSummary />} />
             <Route path="/c/:courseId/map" element={<CourseMap />} />
             <Route path="/c/:courseId/map/:roundId" element={<CourseMap />} />
+            <Route
+              path="/c/:courseId/results"
+              element={
+                <Suspense fallback={<main className="page" />}>
+                  <MyRounds />
+                </Suspense>
+              }
+            />
             <Route path="/c/:courseId/h/:hole/details" element={<HoleView />} />
             <Route path="/c/:courseId/card" element={<Scorecard />} />
             <Route path="/c/:courseId/throw" element={<ThrowTool />} />

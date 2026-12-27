@@ -60,6 +60,14 @@ The deployed URL must be **HTTPS**. Geolocation does not work on a phone over pl
 
 A phone cannot use your computer’s `localhost`. Location on the dev server only works in a browser on that same computer.
 
+## My rounds
+
+**My rounds** on a course screen shows every finished round: all of them on one map, one round's scorecard, or one hole across rounds with its photos. Signed out, it shows the rounds on this phone. **Continue with Google** adds the uploaded rounds and photos. Drive feet are measured from the averaged tee. A hole with several tees does not store which one was played, so it shows the feet recorded that day and no line.
+
+Uploaded rounds come from the `results-feed` Supabase function. Its source is in `supabase/functions/results-feed`. It answers only one account, for Tamanend and Brandywine, and leaves out Tamanend rounds with fewer than nine scored holes. The app ignores the pins it returns. Pushing to `main` does not deploy it. A new copy needs the secrets `LISTS_ANON_KEY`, `RESULTS_ALLOWED_USER_ID` and `RESULTS_IMPORT_DEVICE_ID`, and must keep JWT verification off, because it checks the token itself.
+
+Accounts live in the separate Lists Supabase project. Its redirect list (Authentication → URL Configuration) must include the app's address, `https://<user>.github.io/pinfall/`. The anon key in `src/lib/results-auth.ts` is public by design.
+
 ## How a pin is estimated
 
 Each saved visit is one GPS point. On a round, **I'm at the tee** and **I'm at the basket** add a reading, and the pin is the plain average of the shipped readings plus every reading on the phone for that tee or basket. A reading with accuracy worse than 15 m is left out of the average so a bad fix cannot drag the pin. The mapping screen still keeps the longer hold-still sample.
