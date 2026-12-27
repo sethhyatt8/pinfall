@@ -164,6 +164,7 @@ export function ReviewMap({
   fitKey,
   fitPoints,
   maxZoom,
+  pageScrolls = false,
   children,
 }: {
   course: CourseSeed
@@ -171,9 +172,12 @@ export function ReviewMap({
   fitKey: string
   fitPoints: { lat: number; lng: number }[]
   maxZoom: number
+  /** The page continues below the map, so one finger scrolls the page and two move the map. */
+  pageScrolls?: boolean
   children: ReactNode
 }) {
   const [online, setOnline] = useState(() => navigator.onLine)
+  const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches)
 
   useEffect(() => {
     const up = () => setOnline(true)
@@ -187,7 +191,7 @@ export function ReviewMap({
   }, [])
 
   return (
-    <div className="review-map" data-testid="review-map">
+    <div className={pageScrolls ? 'review-map review-map-inline' : 'review-map'} data-testid="review-map">
       {online ? null : (
         <p className="review-offline" data-testid="map-offline">
           No satellite photo. The map needs a connection.
@@ -202,8 +206,8 @@ export function ReviewMap({
         zoomControl
         attributionControl
         touchZoom
-        scrollWheelZoom
-        dragging
+        scrollWheelZoom={!pageScrolls}
+        dragging={!(pageScrolls && touch)}
       >
         {online ? <TileLayer url={ESRI_TILES} attribution={ESRI_ATTRIBUTION} maxZoom={21} maxNativeZoom={19} /> : null}
         <Frame fitKey={fitKey} fitPoints={fitPoints} fallback={course.center} maxZoom={maxZoom} />

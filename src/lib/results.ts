@@ -103,11 +103,12 @@ export interface HolePhoto extends ResultPhoto {
   video: boolean
 }
 
-export function photosForHole(rounds: readonly ResultRound[], hole: number): HolePhoto[] {
+/** Photos in playing order: by round, then hole. A null hole means every hole. */
+export function photosFor(rounds: readonly ResultRound[], hole: number | null): HolePhoto[] {
   return rounds.flatMap((round) =>
     round.photos
-      .filter((photo) => photo.hole === hole)
-      .sort((a, b) => a.index - b.index)
+      .filter((photo) => hole == null || photo.hole === hole)
+      .sort((a, b) => a.hole - b.hole || a.index - b.index)
       .map((photo) => ({ ...photo, roundId: round.id, startedAt: round.startedAt, video: isVideo(photo.url) })),
   )
 }

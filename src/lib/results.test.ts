@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getCourse } from '../data/courses.ts'
-import { fetchResults, mergeResults, parseResults, photosForHole, resultDrives, ResultsError } from './results.ts'
+import { fetchResults, mergeResults, parseResults, photosFor, resultDrives, ResultsError } from './results.ts'
 import { returnRoute } from './results-return.ts'
 import { reviewHoles } from './review.ts'
 import type { PositionPoint, Round } from '../types.ts'
@@ -79,7 +79,9 @@ describe('merged rounds', () => {
     const rounds = mergeResults('tamanend', [phone, open], remote)
     expect(rounds.map((item) => item.id)).toEqual(['phone', 'later'])
     expect(rounds[0]?.strokes).toEqual({ '1': 4 })
-    expect(photosForHole(rounds, 1)).toMatchObject([{ roundId: 'phone', video: true }])
+    expect(photosFor(rounds, 1)).toMatchObject([{ roundId: 'phone', video: true }])
+    expect(photosFor(rounds, null)).toHaveLength(1)
+    expect(photosFor(rounds, 2)).toEqual([])
   })
 })
 

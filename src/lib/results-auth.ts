@@ -1,10 +1,13 @@
 import { AuthClient } from '@supabase/auth-js'
 
+/** Google's account screen shows this name, so the page explains it before the button is used. */
+export const SIGN_IN_HOST = 'sdntihnasnnvvhyvkbni.supabase.co'
+
 /**
  * Sign-in for the results feed. Accounts live in the Lists project, and the feed
  * checks the token itself. The key is the public anon key the browser needs.
  */
-const LISTS_URL = 'https://sdntihnasnnvvhyvkbni.supabase.co'
+const LISTS_URL = `https://${SIGN_IN_HOST}`
 const LISTS_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNkbnRpaG5hc25udnZoeXZrYm5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1MzEyNjEsImV4cCI6MjExMTEwNzI2MX0.eR5pZ2GPKmJx9KFrLJCB3CroANpEeaTIaxIrnTnqEVg'
 
