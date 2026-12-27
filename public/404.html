@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Opening Pinfall</title>
+    <script>
+      // GitHub Pages serves this for any address under /pinfall/ that is not a file.
+      // Some apps rewrite the "#" in a Pinfall link as "%23", which lands here.
+      ;(function () {
+        var rest = location.pathname.replace(/^\/pinfall\/?/i, '').replace(/^(%23|#)?\/?/, '')
+        var hash = location.hash.replace(/^#\/?/, '')
+        var route = /^c\/[a-z]+/.test(rest) ? rest : /^c\/[a-z]+/.test(hash) ? hash : ''
+        location.replace('/pinfall/' + location.search + (route ? '#/' + route : ''))
+      })()
+    </script>
+  </head>
+  <body>
+    <p>Opening Pinfall. <a href="/pinfall/">Tap here if nothing happens.</a></p>
+  </body>
+</html>

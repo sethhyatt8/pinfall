@@ -1,5 +1,12 @@
 const RETURN_KEY = 'pinfall.results.return'
 
+let returned = false
+
+/** True when this load came back from the sign-in, whether or not it worked. */
+export function cameFromSignIn(): boolean {
+  return returned
+}
+
 /** Google sends the browser back to the app root, so the course is remembered here. */
 export function rememberReturn(courseId: string): void {
   try {
@@ -21,6 +28,7 @@ export function openReturnRoute(): void {
     const route = returnRoute(window.location.search, sessionStorage.getItem(RETURN_KEY))
     if (!route) return
     sessionStorage.removeItem(RETURN_KEY)
+    returned = true
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + route)
   } catch {
     // Same as above.

@@ -17,7 +17,7 @@ import {
   type ResultRound,
 } from '../lib/results.ts'
 import { SIGN_IN_HOST, signInWithGoogle, signOutHere, watchToken } from '../lib/results-auth.ts'
-import { rememberReturn } from '../lib/results-return.ts'
+import { cameFromSignIn, rememberReturn } from '../lib/results-return.ts'
 import type { CourseSeed } from '../types.ts'
 
 type View = { mode: 'all' } | { mode: 'round'; id: string } | { mode: 'hole'; hole: number }
@@ -214,6 +214,8 @@ function CourseRounds({ course }: { course: CourseSeed }) {
 interface Uploads {
   /** null until the saved sign-in has been read. */
   signedIn: boolean | null
+  /** Signed in earlier on this page, then signed out. */
+  signedOut: boolean
   rounds: ResultRound[]
   loading: boolean
   error: string | null
@@ -225,9 +227,17 @@ function useUploads(courseId: string): Uploads {
   const [rounds, setRounds] = useState<ResultRound[]>(NONE)
   const [settledToken, setSettledToken] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [hadToken, setHadToken] = useState(false)
   const available = feedHasCourse(courseId)
 
-  useEffect(() => watchToken(setToken), [])
+  useEffect(
+    () =>
+      watchToken((next) => {
+        setToken(next)
+        if (next) setHadToken(true)
+      }),
+    [],
+  )
 
   useEffect(() => {
     if (!available || !token) return
@@ -257,7 +267,7 @@ function useUploads(courseId: string): Uploads {
   }, [available, courseId, token])
 
   const loading = available && !!token && settledToken !== token
-  return { signedIn: token === undefined ? null : token !== null, rounds: token ? rounds : NONE, loading, error: loading ? null : error }
+  return { signedIn: token === undefined ? null : token !== null, signedOut: hadToken && token === null, rounds: token ? rounds : NONE, loading, error: loading ? null : error }
 }
 
 function UploadStatus({ courseId, uploads }: { courseId: string; uploads: Uploads }) {
@@ -273,6 +283,11 @@ function UploadStatus({ courseId, uploads }: { courseId: string; uploads: Upload
       {uploads.loading ? <p className="play-help">Loading your uploaded rounds…</p> : null}
       {uploads.signedIn === false ? (
         <>
+          {cameFromSignIn() && !uploads.error && !uploads.signedOut ? (
+            <p className="play-note" data-testid="sign-in-unfinished">
+              The sign-in didn’t finish. Tap Continue with Google to try again.
+            </p>
+          ) : null}
           <p className="play-help">Showing the rounds on this phone. Sign in to add every uploaded round and its photos.</p>
           <button
             type="button"
