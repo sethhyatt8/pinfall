@@ -1058,6 +1058,10 @@ dialog.sheet {
   padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
+.results-page .play-help {
+  overflow-wrap: anywhere;
+}
+
 .results-top {
   display: flex;
   justify-content: space-between;
@@ -1076,7 +1080,12 @@ dialog.sheet {
 .results-map {
   display: flex;
   flex: 0 0 auto;
-  height: 48svh;
+  height: 40svh;
+}
+
+/* One finger scrolls the page. Pinching still reaches the map. */
+.review-map-inline .leaflet-container {
+  touch-action: pan-y;
 }
 
 .results-map .review-map {
@@ -1107,9 +1116,22 @@ dialog.sheet {
   gap: 12px;
   min-height: 64px;
   padding: 8px 12px;
+  flex-wrap: wrap;
   text-align: left;
   font-size: 1.05rem;
   font-weight: 800;
+}
+
+.results-strip {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.results-strip small {
+  display: block;
 }
 
 .results-list strong {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { DriveMarking, ReviewMap } from './CourseMap.tsx'
 import { useStore } from '../context/store-context.ts'
@@ -10,13 +10,13 @@ import {
   fetchResults,
   hasTeeChoice,
   mergeResults,
-  photosForHole,
+  photosFor,
   resultDrives,
   ResultsError,
   type HolePhoto,
   type ResultRound,
 } from '../lib/results.ts'
-import { signInWithGoogle, signOutHere, watchToken } from '../lib/results-auth.ts'
+import { SIGN_IN_HOST, signInWithGoogle, signOutHere, watchToken } from '../lib/results-auth.ts'
 import { rememberReturn } from '../lib/results-return.ts'
 import type { CourseSeed } from '../types.ts'
 
@@ -59,6 +59,8 @@ function CourseRounds({ course }: { course: CourseSeed }) {
     .flatMap((item) => [item.tee, item.basket])
     .filter((pin) => pin != null)
   const fitPoints = [...pins, ...drives.map((drive) => ({ lat: drive.lat, lng: drive.lng }))]
+  const photos = photosFor(round ? [round] : rounds, hole)
+  const photosRef = useRef<HTMLDivElement | null>(null)
   const latest = rounds.at(-1)
   const firstHole = course.holes[0]?.number ?? 1
 
@@ -132,6 +134,7 @@ function CourseRounds({ course }: { course: CourseSeed }) {
           fitKey={`${JSON.stringify(view)}:${fitPoints.map((point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`).join('|')}`}
           fitPoints={fitPoints}
           maxZoom={hole == null ? 18 : 20}
+          pageScrolls
         >
           {drives.map((drive) => (
             <DriveMarking
@@ -145,6 +148,16 @@ function CourseRounds({ course }: { course: CourseSeed }) {
           ))}
         </ReviewMap>
       </div>
+      {photos.length > 0 ? (
+        <button
+          type="button"
+          className="play-secondary"
+          data-testid="see-photos"
+          onClick={() => photosRef.current?.scrollIntoView({ behavior: 'smooth' })}
+        >
+          {photos.length === 1 ? 'See 1 photo' : `See ${photos.length} photos`}
+        </button>
+      ) : null}
       {round ? (
         <RoundCard
           course={course}
@@ -166,14 +179,33 @@ function CourseRounds({ course }: { course: CourseSeed }) {
                   Round {index + 1}
                   <small>{reviewWhen(item.startedAt)}</small>
                 </span>
+                {item.photos.length > 0 && hole == null ? <small>{item.photos.length} 📷</small> : null}
                 {hole == null ? null : <small>{feet == null ? '—' : `${feet} ft`}</small>}
                 <strong>{hole == null ? roundStrokes(item) : item.strokes[String(hole)] ?? '—'}</strong>
+                {hole == null ? (
+                  <span className="results-strip">
+                    {course.holes.map((entry) => (
+                      <span key={entry.number}>
+                        <small>{entry.number}</small>
+                        {item.strokes[String(entry.number)] ?? '—'}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
               </button>
             )
           })}
         </section>
       )}
-      {hole == null ? null : <Photos key={hole} hole={hole} photos={photosForHole(rounds, hole)} />}
+      <div ref={photosRef}>
+        {photos.length > 0 ? (
+          <Photos key={JSON.stringify(view)} photos={photos} />
+        ) : uploads.signedIn && !uploads.loading && !uploads.error && feedHasCourse(course.id) ? (
+          <p className="play-help" data-testid="no-photos">
+            No uploaded photos {round ? 'for this round' : hole == null ? 'yet' : 'on this hole'}.
+          </p>
+        ) : null}
+      </div>
       <CourseChart course={course} hole={hole} />
     </main>
   )
@@ -254,6 +286,10 @@ function UploadStatus({ courseId, uploads }: { courseId: string; uploads: Upload
           >
             Continue with Google
           </button>
+          <p className="play-help" data-testid="sign-in-help">
+            Google’s page may name a jumbled address, {SIGN_IN_HOST}. That is Pinfall’s sign-in service, so it’s expected. Pick your
+            account and you come back here. Pinfall never sees your Google password.
+          </p>
           {failed ? <p className="play-note">Google sign-in did not open. Check the connection and try again.</p> : null}
         </>
       ) : null}
@@ -297,27 +333,29 @@ function RoundCard({
   )
 }
 
-function Photos({ hole, photos }: { hole: number; photos: readonly HolePhoto[] }) {
+function Photos({ photos }: { photos: readonly HolePhoto[] }) {
   const [index, setIndex] = useState(0)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const photo = photos[Math.min(index, photos.length - 1)]
   if (!photo) return null
   const at = photos.indexOf(photo)
   const step = (by: number) => setIndex((at + by + photos.length) % photos.length)
-  const label = `Hole ${hole}, ${reviewWhen(photo.startedAt)}`
+  const label = `Hole ${photo.hole}, ${reviewWhen(photo.startedAt)}`
   return (
     <section className="results-photos" data-testid="slideshow">
       <h2>Photos</h2>
       {photo.video ? (
-        <video key={photo.url} src={photo.url} aria-label={label} controls playsInline preload="metadata" />
+        <video key={photo.url} src={photo.url} aria-label={label} controls playsInline preload="metadata" onError={() => setFailedUrl(photo.url)} />
       ) : (
-        <img key={photo.url} src={photo.url} alt={label} decoding="async" />
+        <img key={photo.url} src={photo.url} alt={label} decoding="async" onError={() => setFailedUrl(photo.url)} />
       )}
+      {failedUrl === photo.url ? <p className="play-note">This photo didn’t load. Close Pinfall and open it again.</p> : null}
       <div>
         <button type="button" aria-label="Previous photo" disabled={photos.length < 2} onClick={() => step(-1)}>
           ◀
         </button>
         <p data-testid="photo-count">
-          {reviewWhen(photo.startedAt)}
+          Hole {photo.hole} · {reviewWhen(photo.startedAt)}
           <br />
           {at + 1} / {photos.length}
         </p>
