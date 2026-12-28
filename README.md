@@ -64,7 +64,9 @@ A phone cannot use your computer’s `localhost`. Location on the dev server onl
 
 **My rounds** on a course screen shows every finished round: all of them on one map, one round's scorecard, or one hole across rounds. Each view shows its photos below. One finger scrolls the page and two fingers move the map. My rounds adds the uploaded rounds and photos to the ones on this phone, with no login. Drive feet are measured from the averaged tee. A hole with several tees does not store which one was played, so it shows the feet recorded that day and no line.
 
-Uploaded rounds come from the `results-feed` Supabase function. Its source is in `supabase/functions/results-feed`. It is public and read-only: anyone can see the rounds and photos, and it changes nothing. It answers for Tamanend and Brandywine, and leaves out Tamanend rounds with fewer than nine scored holes. The app ignores the pins it returns. Pushing to `main` does not deploy it. A new copy needs the secret `RESULTS_IMPORT_DEVICE_ID`, and must keep JWT verification off, because the page sends no token.
+Uploaded rounds come from the `results-feed` Supabase function. Its source is in `supabase/functions/results-feed`. It is public and read-only: anyone can see the rounds and photos, and it changes nothing. It answers for Tamanend and Brandywine, and leaves out Tamanend rounds with fewer than nine scored holes. The app ignores the pins it returns. Pushing to `main` does not deploy it. Keep JWT verification off, because the page sends no token.
+
+The app's public key can add rounds, readings and photos, but cannot change or delete them. So the feed lists only the photos a round was saved with, and never lets one round hide another.
 
 ## How a pin is estimated
 

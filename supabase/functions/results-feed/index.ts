@@ -1,9 +1,10 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const IMPORT_DEVICE_ID = Deno.env.get("RESULTS_IMPORT_DEVICE_ID");
 const BUCKET = "pinfall-media";
 const COURSE_ID = "tamanend";
 const SIGN_SECONDS = 3600;
+// The smaller web copies were all made before this. Later files under web/ are not ours.
+const WEB_COPIES_BEFORE = Date.parse("2026-12-18T00:00:00Z");
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -35,24 +36,20 @@ interface RoundRow {
   data: unknown;
 }
 
-function dedupeRounds(rows: RoundRow[]): RoundRow[] {
-  const byWindow = new Map<string, RoundRow>();
-  for (const row of rows) {
-    const key = `${row.started_at}|${row.finished_at}`;
-    const prev = byWindow.get(key);
-    if (!prev) {
-      byWindow.set(key, row);
-      continue;
-    }
-    const prevIsImport = prev.device_id === IMPORT_DEVICE_ID;
-    const curIsImport = row.device_id === IMPORT_DEVICE_ID;
-    if (prevIsImport && !curIsImport) {
-      byWindow.set(key, row);
-    } else if (prevIsImport === curIsImport && Date.parse(row.created_at) > Date.parse(prev.created_at)) {
-      byWindow.set(key, row);
-    }
-  }
-  return [...byWindow.values()].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+// Two early rounds were also imported by hand, so the phone's own upload wins over the import.
+// Anyone can add a round, so no other round may hide one that shares its times.
+function dropImportedCopies(rows: RoundRow[]): RoundRow[] {
+  const isImport = (row: RoundRow) => (row.device_id ?? "").endsWith("-import");
+  const times = (row: RoundRow) => `${row.started_at}|${row.finished_at}`;
+  const uploaded = new Set(rows.filter((row) => !isImport(row)).map(times));
+  return rows.filter((row) => !isImport(row) || !uploaded.has(times(row)));
+}
+
+// The files a round was saved with. A round can't be changed, so a file added later isn't listed.
+function savedFiles(data: unknown): Set<string> {
+  const list = (data as { attachments?: unknown })?.attachments;
+  if (!Array.isArray(list)) return new Set();
+  return new Set(list.map((item) => String(item?.file ?? "").replace(/^.*\//, "")));
 }
 
 interface Pin {
@@ -78,7 +75,7 @@ async function buildFeed(admin: SupabaseClient, selected: string | null) {
   if (error) throw new Error("rounds: " + error.message);
 
   const fullRounds = ((rows ?? []) as RoundRow[]).filter((r) => countedHoles(r.data) >= (course === COURSE_ID ? 9 : 1));
-  const rounds = dedupeRounds(fullRounds);
+  const rounds = dropImportedCopies(fullRounds);
 
   const out = [];
   for (const round of rounds) {
@@ -94,14 +91,15 @@ async function buildFeed(admin: SupabaseClient, selected: string | null) {
     const webNames = new Set<string>();
     if (!webRes.error && Array.isArray(webRes.data)) {
       for (const f of webRes.data) {
-        if (f?.name) webNames.add(f.name);
+        if (f?.name && Date.parse(f.created_at) < WEB_COPIES_BEFORE) webNames.add(f.name);
       }
     }
 
+    const saved = savedFiles(round.data);
     const byHoleIndex = new Map<string, { hole: number; index: number; path: string }>();
     for (const f of origRes.data ?? []) {
       const m = /^hole-(\d+)-(\d+)\.[A-Za-z0-9]+$/.exec(f.name);
-      if (!m) continue;
+      if (!m || !saved.has(f.name)) continue;
       const hole = Number(m[1]);
       const index = Number(m[2]);
       const key = `${hole}:${index}`;
