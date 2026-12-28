@@ -31,11 +31,11 @@ export function feedHasCourse(courseId: string): boolean {
   return FEED_COURSES.has(courseId)
 }
 
-export async function fetchResults(token: string, courseId: string, fetchImpl: typeof fetch = fetch): Promise<ResultRound[]> {
+export async function fetchResults(courseId: string, fetchImpl: typeof fetch = fetch): Promise<ResultRound[]> {
   let response: Response
   try {
     response = await fetchImpl(`${SUPABASE_URL}/functions/v1/results-feed?course=${encodeURIComponent(courseId)}`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers: { Accept: 'application/json' },
     })
   } catch {
     throw new ResultsError(0)

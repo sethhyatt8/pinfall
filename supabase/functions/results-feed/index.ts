@@ -1,11 +1,5 @@
-// Source of the deployed results-feed v5. The deployed copy holds the three RESULTS_/LISTS_
-// values as constants. This one reads them from the function's secrets. Set those before deploying.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const LISTS_URL = "https://sdntihnasnnvvhyvkbni.supabase.co";
-// Public (anon) key of the Lists project; safe to embed.
-const LISTS_ANON_KEY = Deno.env.get("LISTS_ANON_KEY")!;
-const ALLOWED_USER_ID = Deno.env.get("RESULTS_ALLOWED_USER_ID")!;
 const IMPORT_DEVICE_ID = Deno.env.get("RESULTS_IMPORT_DEVICE_ID");
 const BUCKET = "pinfall-media";
 const COURSE_ID = "tamanend";
@@ -23,19 +17,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-}
-
-async function userIdFromToken(token: string): Promise<string | null> {
-  try {
-    const res = await fetch(LISTS_URL + "/auth/v1/user", {
-      headers: { Authorization: "Bearer " + token, apikey: LISTS_ANON_KEY },
-    });
-    if (!res.ok) return null;
-    const user = await res.json();
-    return typeof user?.id === "string" ? user.id : null;
-  } catch {
-    return null;
-  }
 }
 
 function countedHoles(data: unknown): number {
@@ -168,6 +149,7 @@ async function buildFeed(admin: SupabaseClient, selected: string | null) {
   return { rounds: out, pins: [...pins.values()], course_id: course };
 }
 
+// Public and read-only: anyone may see the rounds and photos. Nothing here writes.
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "GET" && req.method !== "POST") return json({ error: "method not allowed" }, 405);
@@ -175,13 +157,6 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
-  const auth = req.headers.get("Authorization") ?? "";
-  const m = /^Bearer\s+(.+)$/i.exec(auth);
-  if (!m) return json({ error: "missing bearer token" }, 401);
-  const userId = await userIdFromToken(m[1].trim());
-  if (!userId) return json({ error: "invalid token" }, 401);
-  if (userId !== ALLOWED_USER_ID) return json({ error: "forbidden" }, 403);
 
   try {
     const course = new URL(req.url).searchParams.get("course");

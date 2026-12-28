@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getCourse } from '../data/courses.ts'
 import { fetchResults, mergeResults, parseResults, photosFor, resultDrives, ResultsError } from './results.ts'
-import { returnRoute } from './results-return.ts'
 import { reviewHoles } from './review.ts'
 import type { PositionPoint, Round } from '../types.ts'
 
@@ -49,9 +48,9 @@ describe('results feed', () => {
       calls.push([url, init])
       return new Response('{}', { status: 403 })
     }) as typeof fetch
-    await expect(fetchResults('tok', 'brandywine', refuse)).rejects.toMatchObject({ status: 403 } satisfies Partial<ResultsError>)
+    await expect(fetchResults('brandywine', refuse)).rejects.toMatchObject({ status: 403 } satisfies Partial<ResultsError>)
     expect(calls[0]?.[0]).toMatch(/results-feed\?course=brandywine$/)
-    expect(new Headers(calls[0]?.[1]?.headers).get('authorization')).toBe('Bearer tok')
+    expect(new Headers(calls[0]?.[1]?.headers).has('authorization')).toBe(false)
   })
 })
 
@@ -106,15 +105,6 @@ describe('result drives', () => {
       { hole: 12, tee, basket: null },
     ])
     expect(drives.map((item) => item.driveFt)).toEqual([111, null])
-  })
-})
-
-describe('return from sign-in', () => {
-  it('opens the rounds page only after a sign-in redirect', () => {
-    expect(returnRoute('?code=abc', 'tamanend')).toBe('#/c/tamanend/results')
-    expect(returnRoute('?error=access_denied', 'tamanend')).toBe('#/c/tamanend/results')
-    expect(returnRoute('', 'tamanend')).toBeNull()
-    expect(returnRoute('?code=abc', null)).toBeNull()
   })
 })
 

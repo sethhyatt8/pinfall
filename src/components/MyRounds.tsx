@@ -12,12 +12,9 @@ import {
   mergeResults,
   photosFor,
   resultDrives,
-  ResultsError,
   type HolePhoto,
   type ResultRound,
 } from '../lib/results.ts'
-import { SIGN_IN_HOST, signInWithGoogle, signOutHere, watchToken } from '../lib/results-auth.ts'
-import { cameFromSignIn, rememberReturn } from '../lib/results-return.ts'
 import type { CourseSeed } from '../types.ts'
 
 type View = { mode: 'all' } | { mode: 'round'; id: string } | { mode: 'hole'; hole: number }
@@ -70,11 +67,6 @@ function CourseRounds({ course }: { course: CourseSeed }) {
         <Link to={`/c/${course.id}`} className="map-back">
           Course
         </Link>
-        {uploads.signedIn ? (
-          <button type="button" className="play-text" data-testid="sign-out" onClick={() => void signOutHere()}>
-            Sign out
-          </button>
-        ) : null}
       </div>
       <h1 className="play-course">My rounds</h1>
       <UploadStatus courseId={course.id} uploads={uploads} />
@@ -200,7 +192,7 @@ function CourseRounds({ course }: { course: CourseSeed }) {
       <div ref={photosRef}>
         {photos.length > 0 ? (
           <Photos key={JSON.stringify(view)} photos={photos} />
-        ) : uploads.signedIn && !uploads.loading && !uploads.error && feedHasCourse(course.id) ? (
+        ) : !uploads.loading && !uploads.error && feedHasCourse(course.id) ? (
           <p className="play-help" data-testid="no-photos">
             No uploaded photos {round ? 'for this round' : hole == null ? 'yet' : 'on this hole'}.
           </p>
@@ -212,103 +204,43 @@ function CourseRounds({ course }: { course: CourseSeed }) {
 }
 
 interface Uploads {
-  /** null until the saved sign-in has been read. */
-  signedIn: boolean | null
-  /** Signed in earlier on this page, then signed out. */
-  signedOut: boolean
   rounds: ResultRound[]
   loading: boolean
   error: string | null
 }
 
 function useUploads(courseId: string): Uploads {
-  // undefined: not read yet. null: signed out.
-  const [token, setToken] = useState<string | null | undefined>(undefined)
-  const [rounds, setRounds] = useState<ResultRound[]>(NONE)
-  const [settledToken, setSettledToken] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [hadToken, setHadToken] = useState(false)
   const available = feedHasCourse(courseId)
-
-  useEffect(
-    () =>
-      watchToken((next) => {
-        setToken(next)
-        if (next) setHadToken(true)
-      }),
-    [],
-  )
+  const [uploads, setUploads] = useState<Uploads>({ rounds: NONE, loading: available, error: null })
 
   useEffect(() => {
-    if (!available || !token) return
+    if (!available) return
     let cancel = false
-    fetchResults(token, courseId)
-      .then((loaded) => {
-        if (cancel) return
-        setRounds(loaded)
-        setError(null)
+    fetchResults(courseId)
+      .then((rounds) => {
+        if (!cancel) setUploads({ rounds, loading: false, error: null })
       })
       .catch((reason: unknown) => {
         if (cancel) return
-        const status = reason instanceof ResultsError ? reason.status : null
-        if (status === 401 || status === 403) {
-          setError(status === 403 ? 'That Google account can’t see these rounds.' : 'Your sign-in ran out. Sign in again.')
-          void signOutHere()
-          return
-        }
-        setError(reason instanceof Error ? reason.message : 'Could not load your uploaded rounds.')
-      })
-      .finally(() => {
-        if (!cancel) setSettledToken(token)
+        const error = reason instanceof Error ? reason.message : 'Could not load your uploaded rounds.'
+        setUploads({ rounds: NONE, loading: false, error })
       })
     return () => {
       cancel = true
     }
-  }, [available, courseId, token])
+  }, [available, courseId])
 
-  const loading = available && !!token && settledToken !== token
-  return { signedIn: token === undefined ? null : token !== null, signedOut: hadToken && token === null, rounds: token ? rounds : NONE, loading, error: loading ? null : error }
+  return uploads
 }
 
 function UploadStatus({ courseId, uploads }: { courseId: string; uploads: Uploads }) {
-  const [failed, setFailed] = useState(false)
   if (!feedHasCourse(courseId)) return <p className="play-help">Showing the rounds on this phone.</p>
+  if (uploads.loading) return <p className="play-help">Loading your uploaded rounds…</p>
+  if (!uploads.error) return null
   return (
-    <>
-      {uploads.error ? (
-        <p className="play-note" data-testid="results-error">
-          {uploads.error}
-        </p>
-      ) : null}
-      {uploads.loading ? <p className="play-help">Loading your uploaded rounds…</p> : null}
-      {uploads.signedIn === false ? (
-        <>
-          {cameFromSignIn() && !uploads.error && !uploads.signedOut ? (
-            <p className="play-note" data-testid="sign-in-unfinished">
-              The sign-in didn’t finish. Tap Continue with Google to try again.
-            </p>
-          ) : null}
-          <p className="play-help">Showing the rounds on this phone. Sign in to add every uploaded round and its photos.</p>
-          <button
-            type="button"
-            className="play-secondary"
-            data-testid="google-sign-in"
-            onClick={() => {
-              setFailed(false)
-              rememberReturn(courseId)
-              signInWithGoogle(window.location.origin + import.meta.env.BASE_URL).catch(() => setFailed(true))
-            }}
-          >
-            Continue with Google
-          </button>
-          <p className="play-help" data-testid="sign-in-help">
-            Google’s page may name a jumbled address, {SIGN_IN_HOST}. That is Pinfall’s sign-in service, so it’s expected. Pick your
-            account and you come back here. Pinfall never sees your Google password.
-          </p>
-          {failed ? <p className="play-note">Google sign-in did not open. Check the connection and try again.</p> : null}
-        </>
-      ) : null}
-    </>
+    <p className="play-note" data-testid="results-error">
+      {uploads.error} Showing the rounds on this phone.
+    </p>
   )
 }
 

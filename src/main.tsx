@@ -5,12 +5,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
-import { openReturnRoute } from './lib/results-return.ts'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root')
 
-openReturnRoute()
+try {
+  // My rounds once had a Google sign-in. Do not leave its saved login behind.
+  localStorage.removeItem('pinfall.results.auth')
+} catch {
+  // Blocked storage holds no login.
+}
 
 createRoot(root).render(
   <StrictMode>
